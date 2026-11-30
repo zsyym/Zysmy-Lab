@@ -21,29 +21,29 @@ interface AppSpec {
 }
 
 const specs: Record<string, Omit<AppSpec, "name" | "noteHref" | "noteTitle" | "documented">> = {
+  Spotify: {
+    subtitle: "流媒体音乐客户端仿写",
+    status: "技术总结已发布",
+    stack: ["Objective-C", "UIKit", "CompositionalLayout", "面向协议架构"],
+    summary: "持续打磨的音乐客户端仿写项目，已完成登录表单与键盘适配、单 UITextField 验证码、正交吸附布局、面向协议依赖注入与单一枚举动作分发等工程总结；完整真机演示仍待补齐。",
+    bg: "linear-gradient(145deg, #257350 0%, #15422e 100%)",
+    icon: "M5 10c4.5-1.5 9.5-1.2 14 .9M6.2 13.8c3.8-1.1 8-.9 11.6.8M7.5 17.3c3-.8 6.4-.6 9.3.7",
+  },
   "3G-Share": {
     subtitle: "iOS 社区分享客户端仿写",
-    status: "开发总结已发布",
+    status: "早期练习归档",
     stack: ["Objective-C", "UIKit", "UITableView", "多界面传值"],
-    summary: "还原多标签结构、信息流展示、上传与个人主页等完整客户端交互流程，沉淀 UIKit 布局与页面通信实践。",
+    summary: "早期多标签与信息流客户端练习，初版图文笔记因本地截图迁移整理已归档，后续按需补充精选复盘。",
     bg: "linear-gradient(145deg, #2e6d8c 0%, #1a3f54 100%)",
     icon: "M7 8h10M7 12h7M7 16h10M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z",
   },
   Weather: {
     subtitle: "iOS 实时天气预报仿写",
-    status: "开发总结已发布",
+    status: "早期练习归档",
     stack: ["Objective-C", "UIKit", "NSURLSession", "JSON 解析"],
-    summary: "覆盖城市搜索、实时天气接口请求、多城市横向切换与页面状态联动，系统梳理网络层与界面更新。",
+    summary: "早期天气预报与多城市切换练习，原流水账笔记已归档，网络请求核心知识已沉淀至《NSURLSession 网络请求与 JSON 解析》。",
     bg: "linear-gradient(145deg, #3c82a6 0%, #214968 100%)",
     icon: "M17.5 19H9a5 5 0 1 1 1.2-9.85A6 6 0 0 1 21 13.5 5.5 5.5 0 0 1 17.5 19Z",
-  },
-  Spotify: {
-    subtitle: "流媒体音乐客户端仿写",
-    status: "持续开发中",
-    stack: ["iOS", "Objective-C", "音频与列表架构"],
-    summary: "项目仍在持续打磨中，完整界面截图、架构拆解与源码说明将在阶段完成后补齐。",
-    bg: "linear-gradient(145deg, #257350 0%, #15422e 100%)",
-    icon: "M5 10c4.5-1.5 9.5-1.2 14 .9M6.2 13.8c3.8-1.1 8-.9 11.6.8M7.5 17.3c3-.8 6.4-.6 9.3.7",
   },
   网易云音乐: {
     subtitle: "iOS 音乐播放器客户端练习",

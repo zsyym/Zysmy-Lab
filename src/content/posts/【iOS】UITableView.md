@@ -1,40 +1,34 @@
 ---
-title: "UITableView"
+title: "UITableView 核心机制与 Cell 复用避坑"
 publishedDate: 2026-05-08
-tags: ["性能优化", "iOS", "UI"]
-description: "iOS 开发技术笔记 - UITableView"
-category: "iOS 底层"
+updatedDate: 2026-11-30
+description: "梳理 UITableView 的 DataSource 与 Delegate 职责分工、Cell 复用池底层原理、注册与非注册两种出队方式差异、自定义 Cell 规范及 prepareForReuse 防状态错乱指南。"
+tags: ["UIKit", "性能优化"]
+category: "UIKit 与界面开发"
 ---
 
-# UITableView
+## 一、核心组成与职责分工
 
-`UITableView` 本质就是一个**可复用的列表容器**
+`UITableView` 本质上是一个**支持视图复用的垂直列表容器**，通过严格的协议分工将数据供给与交互行为解耦：
 
-数据 → 显示规则 → 渲染成一行一行的 cell
+- **`UITableViewDataSource`（数据源协议）**：回答“列表里有什么数据”，负责分组数、每组行数以及生成并配置每一行的 `UITableViewCell`。
+- **`UITableViewDelegate`（行为代理协议）**：回答“列表怎么展示与响应交互”，负责行高、Header/Footer 视图、行点击事件与滑动操作。
 
-## 一.cell简介
+| 所属协议 | 高频核心方法 | 是否必需 |
+| --- | --- | --- |
+| `UITableViewDataSource` | `tableView:numberOfRowsInSection:` | **必须实现** |
+| `UITableViewDataSource` | `tableView:cellForRowAtIndexPath:` | **必须实现** |
+| `UITableViewDataSource` | `numberOfSectionsInTableView:` | 可选（默认返回 1） |
+| `UITableViewDelegate` | `tableView:didSelectRowAtIndexPath:` | 可选 |
+| `UITableViewDelegate` | `tableView:heightForRowAtIndexPath:` | 可选 |
+| `UITableViewDelegate` | `tableView:viewForHeaderInSection:` / `heightForHeaderInSection:` | 可选 |
 
-### 核心组成
-
-- UITableView（表）
-- UITableViewCell（每一行）
-- dataSource（数据来源）
-- delegate（行为控制）
-
-我们首先要实现自定义cell需要两个协议
-
-**UITableViewDelegate和UITableViewDataSource**。
-
-前者的主要用于实现**显示单元格，设置单元格的行高和对于制定的单元格的操作设置头视图和尾视图**
-
-后者主要设置**TableView的section与row的数量**
-
-**创建一个 UITableView**
+### 基础初始化示例
 
 ```objc
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.dataArr = @[@"A",@"B",@"C",@"D"];
+    self.dataArr = @[@"A", @"B", @"C", @"D"];
     self.tableView = [[UITableView alloc] initWithFrame:self.view.bounds style:UITableViewStylePlain];
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
@@ -42,284 +36,145 @@ category: "iOS 底层"
 }
 ```
 
-**dataSource协议实现**
-
 ```objc
-// 行数
+#pragma mark - UITableViewDataSource
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
+    return 1;
+}
+
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     return self.dataArr.count;
 }
 
-// 每一行内容
-- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+#pragma mark - UITableViewDelegate
 
-    static NSString *cellID = @"cell";
-    
-    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:cellID];
-    
-    if (!cell) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cellID];
-    }
-    
-    cell.textLabel.text = self.dataArr[indexPath.row];
-    
-    return cell;
-}
-```
-
-**Delegate(行为控制)**
-
-```objc
-// 点击某一行
-- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
-    NSLog(@"点击了第 %ld 行", indexPath.row);
-}
-
-// 行高
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
-    return 60;
-}
-// 组数
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-    return 2;
-}
-// 每组行数
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return 3;
+    return 60.0;
 }
 
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    NSLog(@"点击了第 %ld 行", (long)indexPath.row);
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+}
 ```
 
-## 二.cell的复用机制
+---
 
-如果你创建了 1000 行数据，滚动时不会创建 1000 个 cell，而是 **只创建屏幕显示范围内的 cell + 少量缓存**，来回复用
+## 二、Cell 复用机制底层原理
 
-> 初始化的时候他会先创建cell的缓存字典 和 section的缓存array，以及一个用于存放复用cell的mutableSet（可变的集合）。并且它会去创建显示的（n+1）个cell，其他都是从中取出来重用。
-> 当有cell滑出屏幕时，会将其放入到一个set中（相当于一个重用池），当UITableView要求返回cell的时候，datasource会先在集合中查找是否有闲置的cell，若有则会将数据配置到这个cell中，并将cell返回给UITabelView。 这大大减少了内存的开销。
-> 因为我在滚动的过程中会出现一个将cell滚出屏幕外的时候，这时候如果我们一直创建cell的话，如果cell太多了就会出现一个内存开销过多的一个问题。所以我们要采用这个复用的方式来提高内存利用率
+如果列表有 10,000 条数据，一次性创建 10,000 个 `UITableViewCell` 会瞬间耗尽内存并导致主线程卡死。`UITableView` 通过**复用池（Reuse Pool）**彻底解决了这一问题：
 
-### cell复用的两种不同方式
+```plaintext
+滚动列表：
+  屏幕上方滑出的 Cell ──→ 按 reuseIdentifier 放入复用池（内部以 identifier 为 key 的队列/集合）
+                                             │
+  屏幕下方即将出现的新行 ◄── 优先从复用池 dequeue 出空闲 Cell，重新填充新数据后展示
+                           （仅当复用池为空时才新建 Cell，内存常驻数量 ≈ 屏幕可见行数 + 1~2）
+```
 
-#### 手动进行cell复用（非注册）
+### 两种出队方式对比
 
-设置复用标识符：在创建Cell时，我们要给每一个Cell设置一个复用标识符，这个标识符通常是一个字符串，用来表示cell类型 在创建cell时，我们会把这个标识符作为参数传入
-
-
-
-请求重用的cell：在需要显示新的cell时，我们会使用复用标识符去请求一个不再显示但还没被销毁的的cell。这个过程是通过调用UITableView的`dequeueReusableCellwithIdentifier:`来实现的，这个方法会返回一个可选类型的Cell，如果有可用的重用Cell，就会返回一个Cell，否则返回nil
-
-
-
-配置Cell：无论是新创建Cell还是重用的Cell，都需要进行配置，以显示数据，配置Cell在`tableView(:cellForRowAt:)`方法中完成
-
-
-
-`dequeueReusableCellWithIdentifier`·：意思是出列的可用的cell，即使用这个方法可以获取通过滚动创建过并放回对象池中的可以复用的cell对象
-
-例如我们在**dataSource协议实现**中的代码
+#### 1. 非注册方式（手动判空）
 
 ```objc
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    self.dataArr = @[@"A",@"B",@"C",@"D"];
-    self.tableView = [[UITableView alloc] initWithFrame:self.view.bounds style:UITableViewStylePlain];
-    self.tableView.dataSource = self;
-    self.tableView.delegate = self;
-    [self.view addSubview:self.tableView];
-}
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-
-    static NSString *cellID = @"cell";
-    
+    static NSString *const cellID = @"BasicCell";
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:cellID];
-    
     if (!cell) {
         cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cellID];
     }
-    
     cell.textLabel.text = self.dataArr[indexPath.row];
-    
     return cell;
 }
 ```
 
-#### 自动注册
+#### 2. 预先注册方式（现代工程推荐）
 
-使用cell的注册机制，在cell的复用时无需判空，在viewDidLoad先对需要复用的cell使用registerClass进行注册，然后在创建cell的函数中使用`dequeueReusableCellWithIdentifier`获取可复用的cell，如果没有可复用的cell，就自动利用注册cell时提供的类创建一个新的cell并返回
+在 `viewDidLoad` 中先注册 Cell 类（或 Nib）：
 
 ```objc
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    self.tableView = [[UITableView alloc] initWithFrame:self.view.frame style:UITableViewStyleGrouped];
-    self.tableView.delegate = self;
-    self.tableView.dataSource = self;
-    self.dataArr = @[@"头像", @"名字", @"微信号"];
-    [self.view addSubview:_tableView];
-    [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:@"cell"];
-}
+[self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:@"BasicCell"];
+```
+
+随后在数据源中调用带 `forIndexPath:` 的方法——系统保证**必定返回非空实例**（池空时自动实例化），无需手动判空：
+
+```objc
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"cell" forIndexPath:indexPath];
-   
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"BasicCell" forIndexPath:indexPath];
     cell.textLabel.text = self.dataArr[indexPath.row];
-  	return cell;
+    return cell;
 }
 ```
 
-### 二者对比
+> **重要避坑**：`dequeueReusableCellWithIdentifier:forIndexPath:` **前提是必须提前调用 `registerClass:` 或 `registerNib:`（或在 Storyboard 配置原型 Cell）**，否则运行时会直接抛出 `NSInternalInconsistencyException` 崩溃。
 
-```go
-取 cell → 没有 → 返回 nil → 手动创建
-```
+---
 
-```
-取 cell → 没有 → 系统自动创建 → 返回
-```
+## 三、自定义 Cell 与复用状态防错乱
 
-真正区别是：
-
-> “是否自动创建 cell”
-
-> 上述代码的区别在于注册方法需要提前对我们要使用的cell类进行注册，如此一来就不需要在后续过程中对我们的单元格进行判空。
-> 这是因为我们的注册方法：
-> (void)registerClass:(nullable Class)cellClass forCellReuseIdentifier:(NSString *)identifier API_AVAILABLE(ios(6.0));
-> 在调用过程中会自动返回一个单元格实例，如此一来我们就避免了判空操作
-
-> 引用的方法不同
->
-> (nullable __kindof UITableViewCell *)dequeueReusableCellWithIdentifier:(NSString *)identifier;
-> (__kindof UITableViewCell *)dequeueReusableCellWithIdentifier:(NSString *)identifier forIndexPath:(NSIndexPath *)indexPath NS_AVAILABLE_IOS(6_0);
-> 第一个 method 用在了非注册的方式里，第二个 method 用在了需要注册的方式里。经过验证，第一个 method 也可以用在注册的方式里，但是第二个 method 如果用于非注册的方式，则会报错崩溃:
-
-## 自定义cell
-
-系统自带的`UITableViewCellStyleDefault`
-
-👉 只能放：
-
-- 一个标题
-- 一个副标题（有限）
-
-而实际需求需要比较复杂的逻辑，这时自定义的cell才能满足我们的需求
-
-自定义cell的本质就是：**UITableView+子视图**
-
-所有UI必须加在`cell.contentView`上
-
-例如：
-
-首先新创建一个UITableViewCell的子类，用属性定义自己需要的控件
+实际业务中系统默认样式远远不够，通常需要继承 `UITableViewCell` 并在 `initWithStyle:reuseIdentifier:` 中将子视图统一添加到 **`self.contentView`** 上（不要直接加到 `cell` 本身，否则左滑删除、编辑缩进与多选指示器会产生布局遮挡）：
 
 ```objc
-@interface MyCell : UITableViewCell
-@property(nonatomic,strong) UIImageView* iconView;
-@property(nonatomic,strong) UILabel* tieleLabel;
-@property(nonatomic,strong) UILabel* subLabel;
-@property(nonatomic,strong) UIButton* btn;
+@interface FeedCell : UITableViewCell
+@property (nonatomic, strong) UIImageView *iconView;
+@property (nonatomic, strong) UILabel *titleLabel;
+@property (nonatomic, strong) UILabel *subLabel;
+@property (nonatomic, strong) UIButton *actionButton;
+@property (nonatomic, copy) void (^onTapAction)(void);
 @end
-```
 
-其次用`-(instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier`创建cell
+@implementation FeedCell
 
-```objc
--(instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier{
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
     self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
     if (self) {
-        //头像
-        self.iconView = [[UIImageView alloc] initWithFrame:CGRectMake(10, 10, 50, 50)];
-        self.iconView.backgroundColor = [UIColor grayColor];
+        self.iconView = [[UIImageView alloc] initWithFrame:CGRectMake(12, 10, 50, 50)];
+        self.iconView.backgroundColor = [UIColor secondarySystemFillColor];
+        self.iconView.layer.cornerRadius = 8;
+        self.iconView.clipsToBounds = YES;
         [self.contentView addSubview:self.iconView];
-        
-        //标题
-        self.tieleLabel = [[UILabel alloc] initWithFrame:CGRectMake(70, 10, 200, 20)];
-        self.tieleLabel.font = [UIFont boldSystemFontOfSize:16];
-        [self.contentView addSubview:self.tieleLabel];
-        
-        //副标题
-        self.subLabel = [[UILabel alloc] initWithFrame:CGRectMake(70, 35, 200, 20)];
-        self.subLabel.font = [UIFont systemFontOfSize:14];
-        self.subLabel.textColor = [UIColor grayColor];
+
+        self.titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(74, 12, 200, 20)];
+        self.titleLabel.font = [UIFont boldSystemFontOfSize:16];
+        [self.contentView addSubview:self.titleLabel];
+
+        self.subLabel = [[UILabel alloc] initWithFrame:CGRectMake(74, 36, 200, 18)];
+        self.subLabel.font = [UIFont systemFontOfSize:13];
+        self.subLabel.textColor = [UIColor secondaryLabelColor];
         [self.contentView addSubview:self.subLabel];
-        
-        //按钮
-        self.btn = [UIButton buttonWithType:UIButtonTypeSystem];
-        self.btn.frame = CGRectMake(300, 20, 60, 30);
-        [self.btn setTitle:@"点击" forState:UIControlStateNormal];
-        [self.btn addTarget:self action:@selector(pressBtn) forControlEvents:UIControlEventTouchDown];
-        [self.contentView addSubview:self.btn];
+
+        self.actionButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        self.actionButton.frame = CGRectMake(290, 20, 64, 30);
+        [self.actionButton setTitle:@"关注" forState:UIControlStateNormal];
+        [self.actionButton addTarget:self action:@selector(handleButtonTap) forControlEvents:UIControlEventTouchUpInside];
+        [self.contentView addSubview:self.actionButton];
     }
     return self;
 }
--(void)pressBtn {
-    NSLog(@"按钮被点击了");
+
+- (void)handleButtonTap {
+    if (self.onTapAction) {
+        self.onTapAction();
+    }
 }
 
-```
+// 关键：在即将被复用前重置残留视觉状态与异步回调，防止滑屏时出现“张冠李戴”
+- (void)prepareForReuse {
+    [super prepareForReuse];
+    self.iconView.image = nil;
+    self.titleLabel.text = nil;
+    self.subLabel.text = nil;
+    self.actionButton.selected = NO;
+    self.onTapAction = nil;
+}
 
-随后回到ViewController和一开始的那段代码差不多的流程
-
-```objc
-#import "ViewController.h"
-#import "MyCell.h"
-@interface ViewController () <UITableViewDelegate, UITableViewDataSource>
-@property(nonatomic,strong) UITableView* tableView;
-@property(nonatomic,strong) NSArray* dataArr;
-@property(nonatomic,strong) NSArray* imageArr;
 @end
-
-@implementation ViewController
-
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    
-    self.view.backgroundColor = [UIColor whiteColor];
-    
-    self.dataArr = @[@"左思源", @"源蛋", @"小蛋", @"小源", @"源思左"];
-    self.imageArr = @[@"zsy1", @"zsy2", @"zsy3", @"zsy4", @"zsy5"];
-    self.tableView = [[UITableView alloc] initWithFrame:self.view.bounds style:UITableViewStylePlain];
-    self.tableView.dataSource = self;
-    self.tableView.delegate = self;//设置代理
-    
-    [self.tableView registerClass:[MyCell class] forCellReuseIdentifier:@"cell"];//注册cell
-    [self.view addSubview:self.tableView];
-}
--(NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section{
-    return  self.dataArr.count;
-}
--(UITableViewCell*)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath{
-    MyCell* cell = [tableView dequeueReusableCellWithIdentifier:@"cell" forIndexPath:indexPath];//cell的复用
-    
-    cell.tieleLabel.text = self.dataArr[indexPath.row];
-    cell.subLabel.text = self.dataArr[indexPath.row];
-    cell.iconView.image = [UIImage imageNamed:self.imageArr[indexPath.row]];
-    return cell;
-}
--(void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath{
-    NSLog(@"点击了 %@",self.dataArr[indexPath.row]);
-    [tableView deselectRowAtIndexPath:indexPath animated:YES];
-}
--(CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath{
-    return 70;
-}
-
 ```
 
-需要注意的几个点是:
+### 复用高频避坑清单
 
-1. 不要忘记设置**两个协议的代理**
-2. **注册cell，cell的复用**
-3. 用数组**存数据**(也可以用model封装成一个类，不用创建多个数组)
-
-在此附上两个协议的一些方法源码：
-
-![img](https://i-blog.csdnimg.cn/direct/44ded6725bac48479ad98e07d1f9200f.png)
-
-其余的选择自己需要的实现就好![img](https://i-blog.csdnimg.cn/direct/1375d7d806e24caf9886af16539ba59d.png)
-
-可以看到的是UITableViewDataSource的这两个方法是必须实现的：
-
-```objc
--(NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
--(UITableViewCell*)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
-```
-
-其余的选择自己需要的实现就好
+1. **所有条件分支必须成对赋值**：在 `cellForRowAtIndexPath:` 中如果写了 `if (model.isVIP) { cell.badge.hidden = NO; }`，一定要配对写 `else { cell.badge.hidden = YES; }`，否则复用到普通行时 VIP 角标会残留显示。
+2. **重写 `prepareForReuse` 清理图片与状态**：尤其是异步加载网络头像时，旧请求回调前必须取消或比对 `indexPath` / URL，防止旧图片晚到覆盖新行。
+3. **动态行高优先使用 Auto Layout 自适应**：设置 `tableView.rowHeight = UITableViewAutomaticDimension` 与合理的 `estimatedRowHeight`，并保证 `contentView` 内部从顶到底的垂直约束完整闭合。
+4. **切忌在 `cellForRowAtIndexPath:` 中反复 `addSubview:`**：子视图创建与约束搭建只应在 `initWithStyle:reuseIdentifier:` 中执行一次，出队方法只负责轻量级数据绑定。

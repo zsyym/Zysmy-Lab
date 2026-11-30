@@ -1,216 +1,188 @@
 ---
-title: "类，父类，元类底层及易错点"
-publishedDate: 2026-03-22
+title: "Objective-C 类、父类与元类底层原理"
+series: "Objective-C Runtime"
+order: 1
+publishedDate: 2026-06-21
+updatedDate: 2026-11-30
+description: "结合 objc4 底层结构梳理对象、类对象与元类的 isa 和 superclass 指向闭环，拆解 ObjC 2.0 class_rw_t/class_ro_t 演进，并逐行推导 isKindOfClass 与 isMemberOfClass 经典面试题。"
 tags: ["Objective-C", "Runtime"]
-description: "iOS 开发技术笔记 - 类，父类，元类底层及易错点"
-category: "iOS 底层"
+category: "iOS 底层原理"
 ---
 
-﻿# 类，父类，元类底层及易错点
+## 一、对象、类与元类的本质
 
-## 一、类、父类、元类关系
+在 Objective-C 中，**一切皆对象**：不仅我们用 `alloc/init` 创建的是实例对象（Instance），类本身（Class）与元类（Meta-Class）在底层同样是结构体对象。
 
-在 Objective-C 中，**一切皆对象**，包括：
+### 1. 对象的底层结构（`objc_object`）
 
-- 实例对象（Instance）
-- 类对象（Class）
-- 元类对象（MetaClass）
+在 `<objc/objc.h>` 中，`id` 是指向 `objc_object` 结构体的指针，其核心首字段就是一个 `isa` 指针：
 
-```objective-c
-// 每个对象都有 isa 指针，指向它的类
-@interface NSObject {
-    Class isa;  // 所有对象的第一个成员变量都是 isa
-}
-@end
-```
-
-isa指针指向关系: 实例对象->类对象->元类对象
-
-```objective-c
-// 创建实例对象
-Person *person = [[Person alloc] init];
-
-// 实例对象的 isa 指向类对象
-Class personClass = [person class];  // 获取类对象
-Class personClass2 = object_getClass(person);  // 也是获取类对象
-
-// 实例对象的结构
+```c
 struct objc_object {
-    Class isa;           // 指向类对象
-    // 其他实例变量...
+    isa_t isa; // 64 位下为位域联合体 NONPOINTER_ISA，包含类地址与引用计数/标志位
 };
-
-// 实例对象只存储成员变量的值，不存储方法
+typedef struct objc_object *id;
 ```
 
-```objective-c
-// 获取类对象的几种方式
-Class class1 = [Person class];
-Class class2 = person.class;
-Class class3 = object_getClass([Person class]);  // 注意：这个得到的是元类！
+### 2. 类的底层演进（ObjC 1.0 → ObjC 2.0）
 
-// 类对象的结构
+早期 Objective-C 1.0 公开头文件中的 `objc_class` 将方法列表、成员变量列表直接平铺在结构体里：
+
+```c
+// Objective-C 1.0 历史结构（概念直观，但已废弃）
 struct objc_class {
-    Class isa;              // 指向元类
-    Class super_class;      // 指向父类
-    const char *name;       // 类名
-    long version;           // 版本
-    long info;              // 标志位
-    long instance_size;     // 实例大小
-    struct objc_ivar_list *ivars;           // 成员变量列表
-    struct objc_method_list **methodLists;  // 方法列表
-    struct objc_cache *cache;                // 方法缓存
-    struct objc_protocol_list *protocols;    // 协议列表
+    Class isa;
+    Class super_class;
+    const char *name;
+    struct objc_ivar_list *ivars;
+    struct objc_method_list **methodLists;
+    struct objc_cache *cache;
+    struct objc_protocol_list *protocols;
 };
-
-// 类对象存储：
-// - 实例方法列表
-// - 属性列表
-// - 协议列表
-// - 成员变量信息
 ```
 
-```objective-c
-// 获取元类对象
-Class metaClass = object_getClass([Person class]);
+现代 **Objective-C 2.0（`objc4`）** 中，`objc_class` 继承自 `objc_object`，并将只读编译期数据与运行时动态数据拆分到 `class_ro_t` 与 `class_rw_t` 中：
 
-// 元类对象的结构和类对象完全相同
-// 元类对象存储：
-// - 类方法列表
-// - 类属性（如果有）
-
-// 验证元类
-NSLog(@"Person类对象: %p", [Person class]);
-NSLog(@"Person元类对象: %p", object_getClass([Person class]));
-NSLog(@"Person元类的元类: %p", object_getClass(object_getClass([Person class])));
-// 元类的元类指向根元类（NSObject的元类）
+```cpp
+struct objc_class : objc_object {
+    // 继承自 objc_object 的 isa（指向元类 Meta-Class）
+    Class superclass;          // 指向父类
+    cache_t cache;             // 方法缓存哈希表（加速 objc_msgSend）
+    class_data_bits_t bits;    // 按位存储指向 class_rw_t 的指针及标志位
+};
 ```
 
-   ![在这里插入图片描述](https://i-blog.csdnimg.cn/direct/244cbf8e7b7e4cf999ef3276718dc6ca.png#pic_center)
+- **`class_ro_t`（Read-Only）**：存放编译期确定的类名、成员变量布局（`ivars`）、原始方法列表、属性与协议列表。
+- **`class_rw_t`（Read-Write）**：运行时加载 Category、动态添加方法/属性时使用的可变结构，内部持有指向 `class_ro_t` 的指针。
 
-上图很好显示了子类 父类 根类以及实例对象 类对象 元对象的关系
+---
 
-### class常见操作方法
+## 二、`isa` 与 `superclass` 经典拓扑闭环
+
+为了把“实例方法”与“类方法”统一纳入同一套 `objc_msgSend` 消息查找机制，Runtime 引入了**元类（Meta-Class）**：
+- **实例对象**的 `isa` 指向**类对象**（存放实例方法列表）；
+- **类对象**的 `isa` 指向**元类对象**（存放类方法列表）；
+- **所有元类**（包括子类元类与父类元类）的 `isa` 都指向**根元类**（`NSObject(meta)`），根元类的 `isa` 指向自身；
+- 根类 `NSObject(class)` 的 `superclass` 为 `nil`；
+- **最关键的特例**：根元类 `NSObject(meta)` 的 `superclass` 指向 **根类 `NSObject(class)`**！
+
+```plaintext
+实例对象 (Instance)            类对象 (Class)                   元类对象 (Meta-Class)
+┌──────────────┐   isa     ┌──────────────────┐   isa     ┌───────────────────────┐
+│ Subclass obj │ ────────→ │  Subclass class  │ ────────→ │  Subclass meta-class  │───┐
+└──────────────┘           └──────────────────┘           └───────────────────────┘   │
+                                    │ superclass                     │ superclass     │
+                                    ▼                                ▼                │ isa
+┌──────────────┐   isa     ┌──────────────────┐   isa     ┌───────────────────────┐   │
+│  Super obj   │ ────────→ │   Super class    │ ────────→ │   Super meta-class    │───┤
+└──────────────┘           └──────────────────┘           └───────────────────────┘   │
+                                    │ superclass                     │ superclass     │
+                                    ▼                                ▼                │
+┌──────────────┐   isa     ┌──────────────────┐   isa     ┌───────────────────────┐   │
+│ NSObject obj │ ────────→ │  NSObject class  │ ────────→ │  NSObject meta-class  │◄──┘
+└──────────────┘           └──────────────────┘           └───────────────────────┘
+                                    │ ▲                              │   ▲    │
+                          superclass│ │          superclass          │   └────┘ isa (指向自身)
+                                    ▼ │◄─────────────────────────────┘
+                                   nil
+```
+
+**为什么要把 `NSObject(meta)` 的 `superclass` 指回 `NSObject(class)`？**
+正因为这条闭环，当我们调用一个类方法（例如 `[Person performSelector:...]` 或 `[Person class]`）而在元类链中未找到对应的 `+` 类方法实现时，消息派发会顺着 `NSObject(meta) -> superclass` 找到 `NSObject(class)` 中的同名 `-` 实例方法作为兜底！
+
+---
+
+## 三、`class`、`superclass`、`isKindOfClass:` 与 `isMemberOfClass:` 源码解析
+
+理解下面四个方法在**实例方法（`-`）**与**类方法（`+`）**上的源码差异，就能彻底攻克所有 Runtime 指针面试题：
 
 ```objc
-        const char* className = class_getName([Person class]);//查找类名
-        Class superclass = class_getSuperclass([Person class]);//获得类的父类
-        if([Person isMemberOfClass:[NSObject class]]){//判断是否为某个类的实例或是否为某个元类的类
-            
-        }
-        Method method1 = class_getClassMethod([Person class], @selector(allocWithZone:));//获取类方法
-        Method method2 = class_getInstanceMethod([Person class], @selector(copyWithZone:));//获取实例方法
-        
-```
-
-* 首先先讲一下这个`[Person class]`，class是一个实例(对象)方法，而Person是类，类怎么能调用实例方法呢？这也就回到这篇文章的主题，**一切皆对象**，Person虽然是类，但它同时也是类对象，也就是说它是元类的实例，而元类中的class方法对于Person来说也就是实例方法了，那么它最后会返回什么呢，我直接给出结论：
-
-| 调用对象 | 调用            | 返回  |
-| -------- | --------------- | ----- |
-| 实例对象 | `[obj class]`   | class |
-| 类对象   | `[Class class]` | class |
-| 元类对象 | `[meta class]`  | meta  |
-
-需要特别注意的是`[Class class]`返回的是class，这是由于Runtime需要保证`[obj class] == [Class class]`,因此在此做了优化
-
-* 其次讲一下`object_getclass`其实很简单，给定任意 Objective-C 对象，返回它的 `isa` 指针指向的类。
-
-**在此讲解一下isKindOfClass和isMemberOfClass**
-
-```objc
-// isKindOfClass
-Class cls = object_getClass(self);
-while (cls) {
-    if (cls == targetClass) return YES;
-    cls = class_getSuperclass(cls);
+// 1. object_getClass(obj) 返回真实的 isa 指向；而 [Class class] 直接返回 self！
+- (Class)class {
+    return object_getClass(self); // 实例调用：返回类对象
 }
-return NO;
++ (Class)class {
+    return self;                  // 类对象调用：直接返回自己（不是元类！）
+}
 
-// isMemberOfClass
-return object_getClass(self) == targetClass;
-```
+// 2. superclass：实例先取类再取父类；类对象直接取自身父类
+- (Class)superclass {
+    return class_getSuperclass([self class]);
+}
++ (Class)superclass {
+    return class_getSuperclass(self);
+}
 
-这是它底层源码的简化版
+// 3. isMemberOfClass: 只做单步精确比对（不沿继承链向上）
+- (BOOL)isMemberOfClass:(Class)cls {
+    return [self class] == cls;          // 实例的 isa == cls
+}
++ (BOOL)isMemberOfClass:(Class)cls {
+    return object_getClass((id)self) == cls; // 类对象的 isa（即元类！）== cls
+}
 
-* isKindOfClass：获取自身对象isa指针指向的类，然后沿着继承链向上查找，只要与目标类相等就返回YES
-* isMemberOfClass:获取自身对象isa指针指向的类,只有这个类与目标类相等才返回YES
-
-**class_getClassMethod与class_getInstanceMethod**
-
-为什么一个查找实例方法一个查找类方法而二者传入的都是类对象呢？
-
-这是由于其实class_getClassMethod底层是这样实现的
-
-```objc
-Method class_getClassMethod(Class cls, SEL sel) {
-    // 1. 获取 cls 的元类
-    Class metaCls = cls->isa;  // 或 object_getClass(cls)
-    
-    // 2. 在元类中查找实例方法（因为类方法在元类中是实例方法）
-    return class_getInstanceMethod(metaCls, sel);
+// 4. isKindOfClass: 沿 superclass 链循环向上比对
+- (BOOL)isKindOfClass:(Class)cls {
+    for (Class tcls = [self class]; tcls; tcls = tcls->superclass) {
+        if (tcls == cls) return YES;
+    }
+    return NO;
+}
++ (BOOL)isKindOfClass:(Class)cls {
+    // 注意起点是 object_getClass(self)，也就是当前类的元类！
+    for (Class tcls = object_getClass((id)self); tcls; tcls = tcls->superclass) {
+        if (tcls == cls) return YES;
+    }
+    return NO;
 }
 ```
 
-**类方法在元类中是实例方法**这也呼应了上文讲的class方法
+---
 
-学完这部分Runtime 的底层数据结构（`isa` 指针、类、元类）,可以出这么几个问题：
+## 四、三道经典面试题逐行推导
 
-**题目一：**
+假设定义 `GGObject : NSObject`。
+
+### 题目 1：`class` 与 `superclass`
 
 ```objc
 GGObject *obj = [[GGObject alloc] init];
-
-NSLog(@"%d", [obj class] == [GGObject class]);
-NSLog(@"%d", [obj superclass] == [GGObject superclass]);
-
+NSLog(@"%d", [obj class] == [GGObject class]);       // 1 (YES)
+NSLog(@"%d", [GGObject superclass] == [NSObject class]); // 1 (YES)
 ```
 
-1. 刚刚讲过Runtime底层保证`[obj class] == [Class class]`因此输出1
-2. 其实与class一样Runtime会保证类的父类一定是个类，而不是元类所以在调用
+**推导**：
+1. `[obj class]` 返回 `GGObject` 类对象；`[GGObject class]` 走 `+[NSObject class]` 直接返回 `self` 即 `GGObject` 类对象，两者相等，输出 `1`。
+2. `[GGObject superclass]` 走 `+[NSObject superclass]`，调用 `class_getSuperclass(GGObject)`，因为 `GGObject` 本身是类对象（不是元类），它的 `superclass` 直接就是 `NSObject` 类对象，输出 `1`。
 
-`[GGObject superclass]`时会把NSObject(meta) 处理为NSObject(class)
-
-因此二者都为NSObject(class)，输出为1
-
-在此附上superclass方法逻辑便于读者理解
+### 题目 2：类对象的 `isKindOfClass:` 与 `isMemberOfClass:`
 
 ```objc
-class_getSuperclass(object_getClass(obj))
+BOOL res1 = [(id)[NSObject class] isKindOfClass:[NSObject class]];  // 1 (YES)
+BOOL res2 = [(id)[NSObject class] isMemberOfClass:[NSObject class]]; // 0 (NO)
+BOOL res3 = [(id)[GGObject class] isKindOfClass:[GGObject class]];  // 0 (NO)
+BOOL res4 = [(id)[GGObject class] isMemberOfClass:[GGObject class]]; // 0 (NO)
 ```
 
-**题目二：**
+**推导**：以上四个调用的接收者都是**类对象**，因此全部走 **`+` 类方法**版本！
+1. **`res1`（`YES`）**：起点 `tcls = object_getClass(NSObject) = NSObject(meta)` ≠ `NSObject(class)`；下一轮取 `superclass`，由闭环可知 **`NSObject(meta)->superclass == NSObject(class)`**，命中相等，返回 **`YES`**！
+2. **`res2`（`NO`）**：只判断 `NSObject(meta) == NSObject(class)`，不相等，返回 **`NO`**。
+3. **`res3`（`NO`）**：查找链为 `GGObject(meta)` → `NSObject(meta)` → `NSObject(class)` → `nil`，整条链都不等于 `GGObject(class)`，返回 **`NO`**。
+4. **`res4`（`NO`）**：只判断 `GGObject(meta) == GGObject(class)`，不相等，返回 **`NO`**。
+
+### 题目 3：`object_getClass` 追踪元类链
 
 ```objc
-@interface GGObject : NSObject
-@end
+Class cls = [GGObject class];              // GGObject(class)
+Class meta = object_getClass(cls);         // GGObject(meta)
+Class rootMeta = object_getClass(meta);    // NSObject(meta)
+Class rootMetaIsa = object_getClass(rootMeta); // NSObject(meta)
 
-NSLog(@"%d", [NSObject isKindOfClass:[NSObject class]]);
-NSLog(@"%d", [NSObject isMemberOfClass:[NSObject class]]);
-NSLog(@"%d", [GGObject isKindOfClass:[GGObject class]]);
-NSLog(@"%d", [GGObject isMemberOfClass:[GGObject class]]);
-
+NSLog(@"%d", meta == rootMeta);            // 0 (NO)
+NSLog(@"%d", rootMeta == rootMetaIsa);     // 1 (YES，根元类 isa 指向自身)
+NSLog(@"%d", class_getSuperclass(rootMeta) == [NSObject class]); // 1 (YES，闭环)
 ```
 
-1. 首先获取NSObject的isa指针指向的**NSObject(meta),它的父类为NSObject(class)**，与目标类相等，输出1
-2. 首先获取NSObject的isa指针指向的NSObject(meta)，不等于目标类，输出0
-3. 首先获取GGObject的isa指针指向的GGObject(meta),父类继承链中没有目标类，输出0
-4. 首先获取GGObject的isa指针指向的GGObject(meta),不等于目标类，输出0
+把“实例调用 `-` 方法从类开始找、类对象调用 `+` 方法从元类开始找，以及 `NSObject(meta)->superclass == NSObject(class)`”这三条规则牢记于心，任何变体题都能一次推对。
 
-这题需要我们注意的就是**NSObject(meta),它的父类为NSObject(class)**
-
-**题目三**：
-
-```objc
-Class cls = [GGObject class];
-
-NSLog(@"%p", cls);
-NSLog(@"%p", [cls class]);
-NSLog(@"%p", object_getClass(cls));
-NSLog(@"%p", object_getClass(object_getClass(cls)));
-
-```
-
-1. 首先是[GGObject class] 由于Runtime底层返回的是GGObject(class),因此cls = GGObject(class)
-2. 第二步相当于重复第一步还是GGObject(class)
-3. GGObject(class)的isa指针指向的GGObject(meta)
-4. GGObject(meta)的isa指针指向的NSObject(meta)
+下一篇请继续阅读 [Objective-C Runtime 消息发送与转发机制](/blog/%E3%80%90OC%E3%80%91%E7%9A%84%E6%B6%88%E6%81%AF%E5%8F%91%E9%80%81%E6%9C%BA%E5%88%B6/)。

@@ -1,332 +1,159 @@
 ---
-title: "深拷贝与浅拷贝以及与属性内存语义详解"
-publishedDate: 2026-03-12
-tags: ["Objective-C"]
-description: "iOS 开发技术笔记 - 深拷贝与浅拷贝以及与属性内存语义详解"
-category: "iOS 底层"
+title: "深拷贝、浅拷贝与属性内存语义详解"
+series: "iOS 内存管理"
+order: 3
+publishedDate: 2026-06-21
+updatedDate: 2026-11-30
+description: "厘清 Objective-C 深拷贝与浅拷贝的本质区别、不可变与可变集合的 copy/mutableCopy 规则、自定义对象 NSCopying 与 NSSecureCoding 实现，以及 copy/strong/weak/assign 属性修饰语义。"
+tags: ["Objective-C", "内存管理"]
+category: "Objective-C 核心"
 ---
 
-﻿### 深拷贝与浅拷贝以及与属性内存语义详解
+## 一、深拷贝与浅拷贝的本质
 
-**copy与mutableCopy**
+在 Objective-C 中，拷贝一个对象时存在两种行为：
+- **浅拷贝（指针拷贝）**：不分配新对象内存，仅复制指针并使原对象引用计数 `+1`，两个指针指向同一块堆内存。
+- **深拷贝（内容拷贝）**：在堆上开辟新的内存空间并复制原对象的内容，生成独立的新对象，修改其一不会影响另一个。
 
-* copy用于复制对象的不可变副本
-* mutableCopy用于复制对象的可变副本
-* 二者返回的都是副本，对原对象都没有影响
+对于系统 Foundation 容器/字符串类（如 `NSString`/`NSMutableString`、`NSArray`/`NSMutableArray`、`NSDictionary`/`NSMutableDictionary`），判断规则非常清晰：
 
-**NSCopying与NSMutableCopy协议**
+| 源对象类型 | 调用 `copy` | 调用 `mutableCopy` |
+| --- | --- | --- |
+| 不可变对象（如 `NSString`、`NSArray`） | **浅拷贝**（返回不可变对象，指针相同） | **深拷贝**（返回可变对象，指针不同） |
+| 可变对象（如 `NSMutableString`、`NSMutableArray`） | **深拷贝**（返回不可变对象，指针不同） | **深拷贝**（返回可变对象，指针不同） |
 
-copy与mutableCopy复制对象确实用起来很方便，但它只能用于遵守NSCopying和NSMutableCopy协议的类，那如果是我们自定义的类本身并没有遵循这个协议怎么办呢
+可以记住一句核心规律：
+- **`copy`** 永远返回**不可变**副本（源本身不可变时直接浅拷贝省内存；源可变时必须深拷贝以保证隔离）；
+- **`mutableCopy`** 永远返回**可变**副本，因此无论源是否可变，都必然执行**深拷贝**。
 
-这时我们就需要完成两步
+---
 
-* 让该类实现NSCopying(NSMutableCopy)协议
-* 让该类实现copyWithZone(mutableCopyWithZone)方法
+## 二、单层深拷贝与完全深拷贝
 
-与alloc相似，其实copy和mutableCopy的底层调用的都是copyWithZone和mutableCopyWithZone
+对集合类（如 `NSArray` / `NSMutableArray`）执行 `copy` 或 `mutableCopy` 时，即使触发了深拷贝，也仅仅是**容器对象本身**重新开辟了内存，容器**内部的元素仍然只是指针拷贝（单层深拷贝）**：
 
-```objective-c
-#import <Foundation/Foundation.h>
+```objc
+NSMutableString *str = [NSMutableString stringWithString:@"Tom"];
+NSMutableArray *arr1 = [NSMutableArray arrayWithObject:str];
+NSMutableArray *arr2 = [arr1 mutableCopy];
 
+// arr1 != arr2（容器是新对象），但 arr1[0] == arr2[0]（内部元素仍是同一个对象）
+[str appendString:@" & Jerry"];
+NSLog(@"arr2[0] = %@", arr2[0]); // 输出 "Tom & Jerry"，受到影响！
+```
+
+### 实现完全深拷贝的两种常用方式
+
+1. **集合专属构造法**（要求内部所有元素均实现 `NSCopying`）：
+
+```objc
+NSArray *deepCopyArr = [[NSArray alloc] initWithArray:arr1 copyItems:YES];
+```
+
+2. **安全归档与解档（`NSSecureCoding`，iOS 12+ 推荐）**：
+
+早期常用的 `archivedDataWithRootObject:` / `unarchiveObjectWithData:` 已在 iOS 12 废弃，现代工程应让模型遵循 `NSSecureCoding` 并使用带错误处理的归档接口：
+
+```objc
+NSError *error = nil;
+NSData *data = [NSKeyedArchiver archivedDataWithRootObject:arr1
+                                     requiringSecureCoding:YES
+                                                     error:&error];
+if (!error) {
+    NSSet *allowedClasses = [NSSet setWithObjects:[NSArray class], [NSMutableString class], nil];
+    NSArray *deepCopy = [NSKeyedUnarchiver unarchivedObjectOfClasses:allowedClasses
+                                                            fromData:data
+                                                               error:&error];
+    NSLog(@"完全深拷贝结果：%@", deepCopy);
+}
+```
+
+---
+
+## 三、自定义类实现 `NSCopying` 与 `NSMutableCopying`
+
+自定义类默认未实现 `NSCopying`，直接调用 `[obj copy]` 会抛出 `unrecognized selector sent to instance` 崩溃。需要显式遵循协议并重写 `copyWithZone:`：
+
+```objc
 @interface Person : NSObject <NSCopying, NSMutableCopying>
-
-@property(nonatomic, copy) NSString *name;
-@property(nonatomic, assign) int age;
-
-@end
-@implementation Person
-
-// copy
-- (id)copyWithZone:(NSZone *)zone
-{
-    Person *p = [[[self class] allocWithZone:zone] init];
-    
-    p.name = self.name;
-    p.age = self.age;
-    
-    return p;
-}
-
-// mutableCopy
-- (id)mutableCopyWithZone:(NSZone *)zone
-{
-    Person *p = [[[self class] allocWithZone:zone] init];
-    
-    p.name = self.name;
-    p.age = self.age;
-    
-    return p;
-}
-
-@end
-```
-
-**浅复制与深复制**
-
-* 浅复制就是只复制指针地址，不创建对象(修改副本，本身也会改变)
-* 深复制是创建新对象，复制数据(修改副本，本身不改变)
-
-从简单的说起，也就是已经遵守NSCopying协议的类
-**是否创建新对象：**
-
-* 不可变对象 copy → 不创建
-* 可变对象 copy → 创建
-* mutableCopy →创建
-
-
-
-**setter方法的复制选项**
-
-```objective-c
-#import <Foundation/Foundation.h>
-
-@interface FKItem : NSObject
-@property (nonatomic, copy) NSMutableString *name;
-@end
-int main(int argc, char * argv[]) {
-    @autoreleasepool {
-        FKItem *item = [FKItem new]; // 创建一个FKItem对象
-
-        item.name = [NSMutableString stringWithString:@"疯狂iOS讲义"];
-        
-        // 尝试修改：调用appendString方法
-        [item.name appendString:@"fkit"];
-    }
-}
-```
-
-这个程序看上去没有问题，name是可变字符串，可以修改，那么是哪里把name变为不可修改呢，深复制可能把name变为了不可变字符串，但我们纵观整个程序并没有出现copy，那么是哪里出了问题,问题出在setter方法上
-
-```objective-c
-item.name//当我们调用点语法时，底层其实是setter方法
-```
-
-setter方法内部实现
-
-```objective-c
-- (void)setName:(NSMutableString *)aname {
-    name = [aname copy];
-}
-```
-
-其实是将namecopy了一份，这时name被深复制也就修改成不可变字符串了，这个知识点与我们下面说的自定义类深拷贝浅拷贝密切相关
-
-
-
-那么如果是自定义类呢，那么就要看你自定义的copyWithZone方法了
-
-```objective-c
-- (id)copyWithZone:(NSZone *)zone
-{
-    Person *p = [[[self class] allocWithZone:zone] init];
-    
-    p.name = self.name;
-    p.age = self.age;
-    
-    return p;
-}
-
-// mutableCopy
-- (id)mutableCopyWithZone:(NSZone *)zone
-{
-    Person *p = [[[self class] allocWithZone:zone] init];
-    
-    p.name = self.name;
-    p.age = self.age;
-    
-    return p;
-} 
-```
-
-
-
-这是我改善后的总结方法
-
-```objective-c
-@interface Person : NSObject <NSCopying, NSMutableCopying>
-
-@property (nonatomic, copy) NSString *name;      // 不可变字符串
-@property (nonatomic, strong) NSMutableString *mutableName; // 可变字符串
-@property (nonatomic, assign) NSInteger age;      // 基本类型
-
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic, strong) NSMutableString *bio;
+@property (nonatomic, assign) NSInteger age;
 @end
 
 @implementation Person
 
-- (id)copyWithZone:(NSZone *)zone
-{
+- (id)copyWithZone:(NSZone *)zone {
+    // 使用 [self class] 保证子类调用 copy 时返回正确的子类实例
     Person *copy = [[[self class] allocWithZone:zone] init];
-    
-    if (copy) {
-        // 1. 基本类型 - 直接赋值
-        copy.age = self.age;
-        
-        // 2. 不可变对象 - 用 copy（优化性能，返回不可变副本）
-        copy.name = [self.name copy];  // 或 copy.name = self.name
-        
-        // 3. 可变对象 - 在不可变拷贝中，应该变成不可变的
-        // 对于 NSMutableString -> NSString
-        copy.name = [self.mutableName copy];  // 可变 -> 不可变
-    }
-    
+    copy.name = [self.name copyWithZone:zone];
+    // 对可变成员必须执行 mutableCopy，否则直接赋值会让新旧对象共享同一个 NSMutableString！
+    copy.bio = [self.bio mutableCopyWithZone:zone];
+    copy.age = self.age;
     return copy;
 }
 
-
-- (id)mutableCopyWithZone:(NSZone *)zone
-{
+- (id)mutableCopyWithZone:(NSZone *)zone {
     Person *copy = [[[self class] allocWithZone:zone] init];
-    
-    if (copy) {
-        // 1. 基本类型 - 直接赋值
-        copy.age = self.age;
-        
-        // 2. 不可变对象 -> 在可变拷贝中，应该变成可变的
-        copy.mutableName = [self.name mutableCopy];  // NSString -> NSMutableString
-        
-        // 3. 可变对象 - 在可变拷贝中，创建新的可变对象
-        copy.mutableName = [self.mutableName mutableCopy];  // 这里可以copy.mutableName = self.mutableName吗？
-    }
-    
+    copy.name = [self.name copyWithZone:zone];
+    copy.bio = [self.bio mutableCopyWithZone:zone];
+    copy.age = self.age;
     return copy;
 }
 
 @end
 ```
 
-**属性关键字对对象复制影响**
+> **常见易错点**：在 `copyWithZone:` 中如果直接写 `copy.bio = self.bio;`，由于 `bio` 是 `strong` 修饰的 `NSMutableString`，新旧 `Person` 实例会指向同一块可变字符串内存，修改拷贝后的对象会反向污染原对象。因此对可变属性务必做 `mutableCopyWithZone:` 隔离。
 
-```objective-c
-// 定义两个属性，分别用strong和copy
-@interface TestObj : NSObject
-@property (nonatomic, strong) NSMutableString *strongStr;
-@property (nonatomic, copy) NSMutableString *copyStr;
+---
+
+## 四、`@property` 内存语义修饰符详解
+
+### 1. 常用修饰符速查
+
+| 修饰符 | 适用类型 | 引用计数行为 | 对象销毁后行为 |
+| --- | --- | --- | --- |
+| `strong` | 普通 OC 对象（如 `UIView`、模型、可变集合） | 强引用，引用计数 `+1` | 持有期间不会释放 |
+| `copy` | 不可变值类型（`NSString`、`NSArray`、`NSDictionary`）与 `Block` | 赋值时自动调用 `copy` 持有不可变副本 | 持有副本直到重新赋值或自身释放 |
+| `weak` | 避免循环引用的 OC 对象（`delegate`、IBOutlet、父视图回指） | 不增加引用计数 | Runtime 自动将其置为 **`nil`**（安全防野指针） |
+| `assign` | C 基本数据类型（`NSInteger`、`CGFloat`、`BOOL`、结构体） | 不参与引用计数 | 若误用于 OC 对象，销毁后变为**悬垂指针（野指针）** |
+
+### 2. 为什么 `NSString` 属性要用 `copy` 而不是 `strong`？
+
+看下面的典型踩坑场景：
+
+```objc
+@interface User : NSObject
+@property (nonatomic, strong) NSString *strongName;
+@property (nonatomic, copy) NSString *copyName;
 @end
 
-@implementation TestObj
-@end
+NSMutableString *input = [NSMutableString stringWithString:@"Zysmy"];
+User *user = [[User alloc] init];
+user.strongName = input;
+user.copyName = input;
 
-// 测试赋值行为
-NSMutableString *originalStr = [NSMutableString stringWithString:@"Hello"];
-TestObj *obj = [TestObj new];
+// 外部修改了原本的 NSMutableString
+[input appendString:@"_Lab"];
 
-// 1. strong属性：直接持有原对象
-obj.strongStr = originalStr;
-NSLog(@"strongStr地址：%p", obj.strongStr);       // 和originalStr地址相同（0x100500100）
-
-// 2. copy属性：自动调用copy，赋值拷贝后的新对象
-obj.copyStr = originalStr;
-NSLog(@"copyStr地址：%p", obj.copyStr);           // 和originalStr地址不同（0x100500200）
-// 且copy后的对象是不可变的NSString（即使原对象是NSMutableString）
-NSLog(@"copyStr类型：%@", [obj.copyStr class]);   // __NSCFString（不可变）
+NSLog(@"strongName = %@", user.strongName); // 输出 "Zysmy_Lab"（被外部意外篡改！）
+NSLog(@"copyName   = %@", user.copyName);   // 输出 "Zysmy"（深拷贝隔离，安全！）
 ```
 
+由于多态机制，外部完全可以把一个 `NSMutableString` 传给声明为 `NSString *` 的属性。使用 `copy` 时：
+- 如果传入的是不可变 `NSString`，`copy` 仅做浅拷贝，几乎零开销；
+- 如果传入的是 `NSMutableString`，`copy` 会深拷贝出一份不可变快照，彻底阻断外部修改带来的副作用。
 
+### 3. 反例：为什么 `NSMutableArray` / `NSMutableString` 不能用 `copy`？
 
+```objc
+@property (nonatomic, copy) NSMutableArray *items; // 错误写法！
 
-
-**属性关键字与字符串，数组等搭配**
-
-用一句话概括：可变的用strong保持可变，不可变的用copy保持不可变
-
-
-
-**容器里面内容的深浅拷贝**
-
-**使用copy、mutableCopy对集合对象进行的深浅拷贝是针对集合对象本身的**
-
-而对于容器里面的对象默认都是浅拷贝，也就是说只拷贝集合对象本身，而不复制其中的数据。主要原因是，集合内的对象未必都能拷贝，而且调用者也未必想在拷贝集合时一并拷贝其中的每个对象
-
-如果想要深拷贝集合对象本身的同时，对其元素也进行copy操作
-
-```objective-c
-NSArray *array = [[NSArray alloc] initWithArray: anyarray copyItems:YES ];
+self.items = [NSMutableArray array]; // setter 执行 [value copy]，实际存进去的是不可变 NSArray！
+[self.items addObject:@"A"];         // 运行时崩溃：-[__NSArray0 addObject:]: unrecognized selector
 ```
 
-这样集合中的每一个对象都会收到copyWithZone:消息，需要注意的是集合中的对象都必须符合NSCopying 协议，否则会导致程序崩溃或中断
+同理，所有可变集合类（`NSMutableArray`、`NSMutableDictionary`、`NSMutableSet`、`NSMutableString`）都**必须使用 `strong`**，而不可变值对象与 Block 使用 `copy`。
 
-但如果数组嵌套的话并不会深拷贝第二层数组，也就是不会递归拷贝，这也就不算完全拷贝
-
-
-
-**那么如何实现真正的深拷贝（完全拷贝）呢？**
-
-**先归档，再解档**
-
-```objective-c
-NSData *data = [NSKeyedArchiver archivedDataWithRootObject:someArray];
-NSArray *deepCopy = [NSKeyedUnarchiver unarchiveObjectWithData:data];
-```
-
-只要集合中的对象都符合 NSCoding 协议。而且，使用这种方式，无论集合中存储的模型对象嵌套多少层，都可以实现深拷贝，但前提是嵌套的子模型也需要符合 `NSCoding 协议`才行，否则也会导致程序崩溃或中断
-
-
-
-那么要是自定义类有多层嵌套，想要完全拷贝的话，就要实现NSCoding协议，其中有两个协议方法encodeWithCoder/initWithCode
-
-在此我给出实现两个方法的示例：
-
-假设有两个类，person嵌套一个Dog类
-
-```objective-c
-#import <Foundation/Foundation.h>
-
-@interface Dog : NSObject <NSCoding>
-
-@property NSString *dogName;
-
-@end
-@implementation Dog
-
-// 归档
-- (void)encodeWithCoder:(NSCoder *)coder
-{
-    [coder encodeObject:self.dogName forKey:@"dogName"];
-}
-
-// 解档
-- (instancetype)initWithCoder:(NSCoder *)coder
-{
-    if (self = [super init]) {
-        _dogName = [coder decodeObjectForKey:@"dogName"];
-    }
-    return self;
-}
-
-@end
-```
-
-```objective-c
-#import <Foundation/Foundation.h>
-#import "Dog.h"
-
-@interface Person : NSObject <NSCoding>
-
-@property NSString *name;
-@property int age;
-@property Dog *dog;
-
-@end
-@implementation Person
-
-// 归档
-- (void)encodeWithCoder:(NSCoder *)coder
-{
-    [coder encodeObject:self.name forKey:@"name"];
-    [coder encodeInt:self.age forKey:@"age"];
-    [coder encodeObject:self.dog forKey:@"dog"]; // 嵌套对象
-}
-
-// 解档
-- (instancetype)initWithCoder:(NSCoder *)coder
-{
-    if (self = [super init]) {
-        _name = [coder decodeObjectForKey:@"name"];
-        _age = [coder decodeIntForKey:@"age"];
-        _dog = [coder decodeObjectForKey:@"dog"];
-    }
-    return self;
-}
-
-@end
-```
+关于 `NSString` 在常量区、Tagged Pointer 与堆区下的具体拷贝优化表现，可结合阅读 [NSString 类簇与 Tagged Pointer 解析](/blog/%E3%80%90OC%E3%80%91NSString%E7%B1%BB%E7%B0%87/) 与 [Block 底层原理与内存管理](/blog/%E3%80%90OC%E3%80%91Block/)。

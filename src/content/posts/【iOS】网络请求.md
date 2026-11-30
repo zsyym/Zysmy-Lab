@@ -1,68 +1,56 @@
 ---
-title: "网络请求"
+title: "NSURLSession 网络请求与 JSON 解析"
+series: "iOS 网络编程"
+order: 1
 publishedDate: 2026-07-18
-tags: ["iOS", "网络"]
-description: "iOS 开发技术笔记 - 网络请求"
-category: "iOS 底层"
+updatedDate: 2026-11-30
+description: "梳理 iOS 原生网络请求完整链路：NSURL 与 NSURLComponents、NSURLRequest、NSURLSession 三种配置模式、DataTask、Block 与 Delegate 回调对比、会话生命周期防泄漏及 NSJSONSerialization。"
+tags: ["网络", "Objective-C"]
+category: "并发与网络"
 ---
 
-# 网络请求(NSURL、NSURLRequest、NSURLSessionDataTask、协议回调与 JSON 数据的基本流向)
+## 一、整体数据流向
 
-[TOC]
+在 Objective-C 中使用系统原生框架完成一次 HTTP 网络请求，核心由以下对象依次协作完成：
 
-## 一、整体流程
-
-在OC中做一次网络请求，本质是这几个对象配合的过程
-
-```
-NSURL（地址）
+```plaintext
+NSURL（目标地址）
    ↓
-NSURLRequest（把地址包装成一份"请求单"：方法、Header、Body...）
+NSURLRequest / NSMutableURLRequest（封装方法、Header、Body、超时与缓存策略）
    ↓
-NSURLSession（会话管理器，负责发起、调度、管理所有任务）
+NSURLSession（会话调度器，负责连接复用、配置与任务管理）
    ↓
-NSURLSessionDataTask（具体的一次网络任务，session 用它来执行 request）
+NSURLSessionDataTask（具体的一次请求任务，调用 resume 发出）
    ↓
-数据回来了 —— 通过 completionHandler（Block）或者 Delegate（协议回调）拿到 NSData
+Block（completionHandler）或 Delegate（分段接收 NSData）
    ↓
-NSJSONSerialization 把 NSData 解析成 NSDictionary / NSArray（即 JSON 对象）
+校验 NSError 与 HTTP 状态码 → NSJSONSerialization 反序列化为字典/数组 → 主线程更新 UI
 ```
 
-总结：**NSURL 是地址，NSURLRequest 是包装好地址+参数的信封，NSURLSession 是邮局，NSURLSessionDataTask 是这一次寄送的具体包裹，回调（Block 或 Delegate）是收件通知，NSData 是包裹里的东西，JSON 解析是拆包裹**
+形象地说：`NSURL` 是收件地址，`NSURLRequest` 是贴好邮票与附言的信封，`NSURLSession` 是邮局，`NSURLSessionDataTask` 是本次寄出的具体包裹，回调是签收通知，而 `NSJSONSerialization` 就是拆包解析数据。
 
-## 二、NSURL
+---
 
-`NSURL` 只负责**表示**一个地址（可以是网络地址，也可以是本地文件路径）
+## 二、`NSURL` 与 `NSURLComponents`
+
+`NSURL` 用于表示网络地址或本地文件路径：
 
 ```objc
-// 最简单的创建方式
+// 简单地址直接构建
 NSURL *url = [NSURL URLWithString:@"https://api.example.com/users"];
 
-// 如果 URL 中带有中文或特殊字符，需要先做 URL 编码，否则可能创建失败（返回 nil）
-NSString *rawString = @"https://api.example.com/search?q=ym";
-NSString *encodedString = [rawString stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
+// 包含中文或特殊字符时需做百分号编码，否则 URLWithString: 会返回 nil
+NSString *rawString = @"https://api.example.com/search?q=你好";
+NSString *encodedString = [rawString stringByAddingPercentEncodingWithAllowedCharacters:
+    [NSCharacterSet URLQueryAllowedCharacterSet]];
 NSURL *url2 = [NSURL URLWithString:encodedString];
 ```
 
-例如一个天气接口的NSURL：
+以天气查询接口 `https://api.weather.com/v1/current?city=Beijing&key=xxx&lang=zh` 为例，由协议（`https://`）、主机名（`api.weather.com`）、接口路径（`/v1/current`）和查询参数（Query）四部分构成。
 
-```objc
-https://api.weather.com/v1/current?city=Beijing&key=abcdef123456&lang=zh
-```
-
-它的组成就是：
-
-1. 协议(`https://`)
-2. 服务器地址(`api.weather.com`)
-3. 访问接口(/v1/current),这里表示访问实时天气
-4. 查询参数(Query)(`?city=Beijing&key=abcdef123456&lang=zh`)
-
-查询参数是按照自己想查的东西对应需要的
-
-**注意点：**
-
-* 一般在`GET`方法中我们在URL中直接写入查询参数，在`POST`方法中我们一般将其写在`HTTPBody`中
-* URL 拼接查询参数时，推荐用 `NSURLComponents`，比手动拼字符串更安全：
+**工程建议**：
+- `GET` 请求通常将参数拼在 URL Query 中，`POST` 请求通常将参数编码写入 `HTTPBody`。
+- 拼接多参数 URL 时，优先使用 `NSURLComponents` + `NSURLQueryItem`，避免手拼字符串漏编码或引入特殊字符歧义：
 
 ```objc
 NSURLComponents *components = [NSURLComponents componentsWithString:@"https://api.example.com/search"];
@@ -70,185 +58,181 @@ components.queryItems = @[
     [NSURLQueryItem queryItemWithName:@"q" value:@"你好世界"],
     [NSURLQueryItem queryItemWithName:@"page" value:@"1"]
 ];
-NSURL *url3 = components.URL; // NSURLComponents 会自动帮你做好编码
+NSURL *safeURL = components.URL; // 自动完成标准百分号编码
 ```
 
-## 三、NSURLRequest / NSMutableURLRequest 
+---
 
-`NSURL` 只是地址，`NSURLRequest` 才是真正描述"这次请求要怎么发"的对象：请求方法（GET/POST）、超时时间、请求头、请求体等。
+## 三、`NSURLRequest` 与 `NSMutableURLRequest`
 
-- `NSURLRequest`：不可变，创建后不能改。适合简单的 GET。
-- `NSMutableURLRequest`：可变，可以设置 Header、Body、HTTPMethod，是最常用的类型。
+`NSURLRequest` 不可变，适合默认配置的简单 `GET`；需要配置请求方法、请求头或请求体时使用子类 `NSMutableURLRequest`：
 
 ```objc
 NSURL *url = [NSURL URLWithString:@"https://api.example.com/users/1"];
-
 NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
-request.HTTPMethod = @"GET";                          // 请求方法，默认就是 GET
-request.timeoutInterval = 15.0;                        // 超时时间，单位秒
-[request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];//请求头
-[request setValue:@"Bearer xxx-token-xxx" forHTTPHeaderField:@"Authorization"];//请求头
+request.HTTPMethod = @"GET";
+request.timeoutInterval = 15.0;
+[request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+[request setValue:@"Bearer xxx-token-xxx" forHTTPHeaderField:@"Authorization"];
 ```
 
-**属性说明：**
+| 常用属性 | 说明 |
+| --- | --- |
+| `HTTPMethod` | 请求方法，如 `@"GET"` / `@"POST"` / `@"PUT"` / `@"DELETE"` |
+| `allHTTPHeaderFields` | HTTP 请求头字典，通过 `setValue:forHTTPHeaderField:` 设置 |
+| `HTTPBody` | `NSData` 类型的请求体（常放 JSON 或表单序列化数据） |
+| `timeoutInterval` | 单次请求超时时间（秒） |
+| `cachePolicy` | 缓存策略（如 `NSURLRequestReloadIgnoringLocalCacheData` 忽略本地缓存） |
 
-| 属性                                                   | 说明                                                         |
-| ------------------------------------------------------ | ------------------------------------------------------------ |
-| `HTTPMethod`                                           | 字符串，`@"GET"` / `@"POST"` / `@"PUT"` / `@"DELETE"` 等     |
-| `allHTTPHeaderFields` / `setValue:forHTTPHeaderField:` | 请求头                                                       |
-| `HTTPBody`                                             | `NSData` 类型，POST/PUT 时放请求体（比如 JSON 序列化后的数据） |
-| `timeoutInterval`                                      | 超时时间                                                     |
-| `cachePolicy`                                          | 缓存策略，比如 `NSURLRequestReloadIgnoringLocalCacheData` 表示不用本地缓存 |
+---
 
-## 四、NSURLSession
+## 四、`NSURLSession` 与三种配置模式
 
-`NSURLSession` 是真正发起网络请求，NSURLRequest只是配置要求。它自己不直接产生结果，而是通过它来创建 `NSURLSessionTask`（`NSURLSessionDataTask` / `UploadTask` / `DownloadTask`）
-
-常见的获取方式：
+`NSURLSession` 负责真正发起与管理网络任务（`DataTask`、`UploadTask`、`DownloadTask`）：
 
 ```objc
-// 1. 单例会话，最常用，配置简单，适合大多数普通请求
-NSURLSession *session = [NSURLSession sharedSession];
+// 1. 系统全局共享单例：最轻量，适合普通请求
+NSURLSession *shared = [NSURLSession sharedSession];
 
-// 2. 自定义配置的会话（可以设置超时、是否走蜂窝网络、缓存策略等）
+// 2. 自定义配置会话：统一配置超时、蜂窝权限、公共 Header 等
 NSURLSessionConfiguration *config = [NSURLSessionConfiguration defaultSessionConfiguration];
 config.timeoutIntervalForRequest = 20.0;
 config.allowsCellularAccess = YES;
 NSURLSession *customSession = [NSURLSession sessionWithConfiguration:config];
 
-// 3. 带 delegate 的会话（想用协议回调方式接收数据时，必须这样创建）
-NSURLSession *delegateSession = [NSURLSession sessionWithConfiguration:config delegate:self delegateQueue:nil]; // nil 表示系统自动创建一个串行队列
+// 3. 带代理的会话：用于流式接收、进度监控或自定义 TLS 校验
+NSURLSession *delegateSession = [NSURLSession sessionWithConfiguration:config
+                                                              delegate:self
+                                                         delegateQueue:nil];
 ```
 
-**注意点: **我们注意到超时时间缓存策略不是在NSURLRequest设置过一次吗，在NSURLSession又设置一遍有什么区别，需要说的是**`NSURLRequest`** **是单次请求级别。**
+**优先级说明**：`NSURLRequest` 是单次请求级配置，`NSURLSessionConfiguration` 是整个会话级配置；同一项配置同时存在时，单次 `Request` 的设置会覆盖 `SessionConfiguration`。
 
-**`NSURLSessionConfiguration`** **是整个 Session 级别**
+**三种 `NSURLSessionConfiguration` 对比**：
+- `defaultSessionConfiguration`：启用磁盘缓存、Cookie 与凭据存储，日常业务默认选择。
+- `ephemeralSessionConfiguration`：仅驻留内存，不落盘，销毁即清空（类似无痕模式）。
+- `backgroundSessionConfigurationWithIdentifier:`：交给系统独立守护进程传输，支持 App 退到后台继续上传/下载大文件。
 
-Request优先级是高于Session的，也就是说Request会覆盖Session的设置
+> **重要内存避坑**：`sessionWithConfiguration:delegate:delegateQueue:` 会对 **`delegate` 形成强引用**！如果视图控制器把 `delegateSession` 存为强属性且不释放，就会形成 `VC → Session → VC` 的循环引用。务必在任务结束或不再使用会话时调用 `[session finishTasksAndInvalidate]` 或 `[session invalidateAndCancel]` 打破强引用。
 
-**三种 SessionConfiguration：**
+---
 
-- `defaultSessionConfiguration`：使用磁盘缓存，行为和普通网络请求一致。
-- `ephemeralSessionConfiguration`：不写磁盘，全部数据存内存，App 退出即清空（类似浏览器无痕模式）。
-- `backgroundSessionConfiguration:`：支持 App 进入后台后继续传输，常用于大文件上传下载。
-
-## 五、NSURLSessionDataTask
-
-`session` 拿到 `request` 后，通过它创建一个 `NSURLSessionDataTask`，这个 task 就代表"这一次具体的网络请求"。
+## 五、`NSURLSessionDataTask` 与两种回调方式
 
 ```objc
-NSURLSessionDataTask *task = [session dataTaskWithRequest:request completionHandler:^(NSData * _Nullable data, NSURLResponse * _Nullable response, NSError * _Nullable error) {
-    // 请求完成后的回调，会在子线程执行
+NSURLSessionDataTask *task = [shared dataTaskWithRequest:request
+                                       completionHandler:^(NSData * _Nullable data,
+                                                           NSURLResponse * _Nullable response,
+                                                           NSError * _Nullable error) {
+    // 回调默认运行在子线程
     if (error) {
-        NSLog(@"请求失败: %@", error.localizedDescription);
+        NSLog(@"网络层失败：%@", error.localizedDescription);
         return;
     }
-    // data 就是服务器返回的原始二进制数据（通常是 JSON 的字节流）
+
+    // 务必检查 HTTP 状态码（404 / 500 不会产生 NSError！）
+    NSHTTPURLResponse *httpResponse = (NSHTTPURLResponse *)response;
+    if (httpResponse.statusCode < 200 || httpResponse.statusCode >= 300) {
+        NSLog(@"服务端异常状态码：%ld", (long)httpResponse.statusCode);
+        return;
+    }
+
+    // 解析 data 后切回主线程更新 UI
+    dispatch_async(dispatch_get_main_queue(), ^{
+        self.statusLabel.text = @"加载完成";
+    });
 }];
 
-//必须手动 resume 才会真正发出请求
+// 新建 Task 默认处于挂起态，必须手动 resume 才会真正发出请求
 [task resume];
 ```
 
-**关键点：`dataTaskWithRequest:` 有两种重载：**
+### Block 回调 vs Delegate 回调
 
-1. `dataTaskWithRequest:completionHandler:` —— Block 方式，一次性拿到完整结果，简单直接。
-2. `dataTaskWithRequest:`（不传 completionHandler） —— 必须配合 `delegate`，数据是分段、多次回调给你的，适合需要监控下载进度、大文件流式处理的场景。
+| 维度 | Block（`completionHandler`） | Delegate（`NSURLSessionDataDelegate`） |
+| --- | --- | --- |
+| 代码组织 | 集中紧凑，易上手 | 分散在多个代理方法中 |
+| 数据到达方式 | 一次性交付完整 `NSData` | 按网络分片多次触发 `didReceiveData:`，需自行累积 |
+| 适用场景 | 常规 JSON 增删改查接口 | 下载进度条、大文件流式处理、重定向与证书校验 |
+| 回调线程 | 子线程 | 由 `delegateQueue` 决定（传 `nil` 为系统串行后台队列） |
 
-两者**不能同时用**：用了 completionHandler 的 task，delegate 里的数据回调方法（如 `didReceiveData:`）就不会被触发。
+> 两者**互斥**：使用带 `completionHandler` 方法创建的 Task，系统不会触发 `NSURLSessionDataDelegate` 中的数据接收代理回调。
 
-## 六、Block回调和代理回调
-
-|              | Block（completionHandler） | Delegate（协议回调）                                         |
-| ------------ | -------------------------- | ------------------------------------------------------------ |
-| 使用难度     | 简单，代码集中             | 稍复杂，逻辑分散在多个代理方法里                             |
-| 数据接收方式 | 一次性拿到完整 `NSData`    | 分多次通过 `didReceiveData:` 累积拼接                        |
-| 适用场景     | 普通的增删改查请求         | 需要进度回调、大文件下载、需要精细控制（比如证书校验、重定向处理） |
-| 回调所在线程 | 子线程（非主线程！）       | 由 `delegateQueue` 决定，默认也是子线程                      |
-
-**共同点：无论哪种方式，回调都不在主线程，如果要更新 UI，必须手动切回主线程：**
+Delegate 方式核心骨架：
 
 ```objc
-dispatch_async(dispatch_get_main_queue(), ^{
-    self.label.text = @"更新UI";
-});
-```
-
-**代理回调：**
-
-```objc
-@interface ViewController () <NSURLSessionDataDelegate>
-@property (nonatomic, strong) NSMutableData *receivedData; // 用来拼接分段到达的数据
+@interface DownloadHandler () <NSURLSessionDataDelegate>
+@property (nonatomic, strong) NSMutableData *receivedData;
 @end
 
-@implementation ViewController
+@implementation DownloadHandler
 
-// 1. 收到服务器响应头时调用（此时还没有 body 数据）
-- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)dataTask didReceiveResponse:(NSURLResponse *)response completionHandler:(void (^)(NSURLSessionResponseDisposition disposition))completionHandler {
-    NSHTTPURLResponse *httpResponse = (NSHTTPURLResponse *)response;
-    NSLog(@"状态码: %ld", (long)httpResponse.statusCode);
-
-    self.receivedData = [NSMutableData data]; // 容器接收数据
-    // completionHandler，告诉系统"继续接收数据"
+// 1. 收到响应头时初始化缓冲区并放行数据接收
+- (void)URLSession:(NSURLSession *)session
+          dataTask:(NSURLSessionDataTask *)dataTask
+didReceiveResponse:(NSURLResponse *)response
+ completionHandler:(void (^)(NSURLSessionResponseDisposition))completionHandler {
+    self.receivedData = [NSMutableData data];
     completionHandler(NSURLSessionResponseAllow);
 }
 
-// 2. 数据分段到达时反复调用（一个大的响应体可能会触发好多次）
-- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)dataTask didReceiveData:(NSData *)data {
-    [self.receivedData appendData:data]; // 把这一段拼接起来
+// 2. 分片数据到达时持续追加
+- (void)URLSession:(NSURLSession *)session
+          dataTask:(NSURLSessionDataTask *)dataTask
+    didReceiveData:(NSData *)data {
+    [self.receivedData appendData:data];
 }
 
-// 3. 整个 task 结束时调用
-- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(nullable NSError *)error {
-
+// 3. 任务结束时统一解析
+- (void)URLSession:(NSURLSession *)session
+              task:(NSURLSessionTask *)task
+didCompleteWithError:(nullable NSError *)error {
     if (error) {
-        NSLog(@"请求失败: %@", error.localizedDescription);
+        NSLog(@"请求失败：%@", error.localizedDescription);
         return;
     }
-
-    // 数据已经完整拼接好,开始 JSON 解析
-    NSError *jsonError;
+    NSError *jsonError = nil;
     id jsonObject = [NSJSONSerialization JSONObjectWithData:self.receivedData options:0 error:&jsonError];
-    if (jsonError) {
-        NSLog(@"JSON 解析失败: %@", jsonError);
-        return;
+    if (!jsonError) {
+        NSLog(@"解析结果：%@", jsonObject);
     }
-    NSLog(@"解析结果: %@", jsonObject);
 }
 
 @end
 ```
 
-## 七、JSON数据解析(NSJSONSerialization)
+---
 
-服务器返回的 `NSData` 本质是一串 JSON 格式的字节流，需要用 `NSJSONSerialization` 把它转换成 OC 对象（`NSDictionary` / `NSArray`）才能使用
+## 六、JSON 解析与序列化（`NSJSONSerialization`）
+
+### 1. 反序列化（`NSData` → OC 集合）
 
 ```objc
-NSError *error;
-id jsonObject = [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers
-error:&error];
+NSError *error = nil;
+id jsonObject = [NSJSONSerialization JSONObjectWithData:data
+                                                options:NSJSONReadingMutableContainers
+                                                  error:&error];
 if (error) {
-    NSLog(@"JSON 解析失败: %@", error.localizedDescription);
+    NSLog(@"JSON 解析失败：%@", error.localizedDescription);
     return;
 }
-// JSON 顶层可能是字典，也可能是数组，务必先判断类型再使用，避免 crash
+
+// 顶层既可能是字典也可能是数组，使用前务必校验类型防止 crash
 if ([jsonObject isKindOfClass:[NSDictionary class]]) {
     NSDictionary *dict = (NSDictionary *)jsonObject;
-    NSString *name = dict[@"name"];
-    NSLog(@"name = %@", name);
+    NSLog(@"name = %@", dict[@"name"]);
 } else if ([jsonObject isKindOfClass:[NSArray class]]) {
     NSArray *array = (NSArray *)jsonObject;
-    NSLog(@"数组长度: %lu", (unsigned long)array.count);
+    NSLog(@"数组长度：%lu", (unsigned long)array.count);
 }
 ```
 
-**反过来：把 OC 对象序列化成 JSON Data（用于 POST 请求体）：**
+### 2. 序列化（OC 集合 → `NSData`）
 
 ```objc
-NSDictionary *params = @{@"username": @"darian", @"password": @"123456"};
-
-if ([NSJSONSerialization isValidJSONObject:params]) { // 先校验是否可序列化
-    NSError *error;
+NSDictionary *params = @{@"username": @"zysmy", @"role": @"ios"};
+if ([NSJSONSerialization isValidJSONObject:params]) {
+    NSError *error = nil;
     NSData *bodyData = [NSJSONSerialization dataWithJSONObject:params options:0 error:&error];
     if (!error) {
         request.HTTPBody = bodyData;
@@ -256,11 +240,11 @@ if ([NSJSONSerialization isValidJSONObject:params]) { // 先校验是否可序�
 }
 ```
 
-**常用 options：**
+| 常用 Option | 作用 |
+| --- | --- |
+| `NSJSONReadingMutableContainers` | 解析出的数组和字典为可变类型 |
+| `NSJSONReadingMutableLeaves` | 解析出的叶子字符串为可变类型 |
+| `NSJSONReadingFragmentsAllowed` | 允许顶层不是数组/字典（例如单个数字或字符串） |
+| `NSJSONWritingPrettyPrinted` | 序列化输出带缩进与换行的易读 JSON |
 
-| 值                                       | 作用                                                         |
-| ---------------------------------------- | ------------------------------------------------------------ |
-| `NSJSONReadingMutableContainers`         | 解析出的字典/数组是可变的（`NSMutableDictionary`/`NSMutableArray`） |
-| `NSJSONReadingMutableLeaves`             | 解析出的字符串等叶子节点也是可变的                           |
-| `NSJSONReadingFragmentsAllowed`          | 允许顶层不是字典/数组（比如单独一个数字或字符串）            |
-| `NSJSONWritingPrettyPrinted`（写入时用） | 生成带缩进换行的、易读的 JSON                                |
+想了解主流第三方库如何基于 `NSURLSession` 做模块化封装，可继续阅读本系列下一篇 [AFNetworking 核心架构与实战封装](/blog/%E3%80%90iOS%E3%80%91AFNetworking/)。

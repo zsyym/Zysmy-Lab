@@ -84,16 +84,18 @@ export const NAV_ITEMS = [
 export const POPULAR_TAGS = [
   "Objective-C",
   "Runtime",
-  "iOS",
-  "Swift",
   "内存管理",
   "多线程",
-  "RunLoop",
-  "性能优化",
+  "GCD",
   "Block",
-  "KVC/KVO",
+  "KVO",
+  "RunLoop",
+  "UIKit",
+  "网络",
+  "Foundation",
   "架构设计",
-  "编译原理",
+  "工程实践",
+  "性能优化",
 ];
 
 // ─────────────────────────────────────────────

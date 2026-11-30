@@ -1,289 +1,155 @@
 ---
-title: "谓词与正则表达式"
+title: "iOS 谓词（NSPredicate）与正则表达式实践"
 publishedDate: 2026-06-14
-tags: ["iOS", "网络"]
-description: "iOS 开发技术笔记 - 谓词与正则表达式"
-category: "iOS 底层"
+updatedDate: 2026-11-30
+description: "梳理 Foundation 框架中 NSPredicate 谓词过滤与组合语法、正则表达式字符类与贪婪/懒惰匹配、OC 双反斜杠转义规则，以及 NSPredicate 与 NSRegularExpression 的工程选型。"
+tags: ["Foundation", "Objective-C"]
+category: "Objective-C 核心"
 ---
 
-﻿# 【iOS】谓词与正则表达式
+## 一、前言
 
-@[toc]
-## 前言
+在登录注册、表单校验与本地列表筛选等高频 iOS 业务场景中，我们经常需要验证账号、手机号、邮箱格式，或按多条件过滤模型数组。Foundation 框架提供的 **`NSPredicate`**（谓词）和 **`NSRegularExpression`**（正则表达式）正是处理这类逻辑过滤与文本匹配的核心工具。
 
-在做3G-share的注册和登录页面时我发现其实账号密码和邮箱都需要有所限制，不然就无法判断其的合理性. 那么如何去限制这些东西呢，这就用到了我今日讲的谓词与正则表达式
+---
 
+## 二、谓词（`NSPredicate`）
 
+`NSPredicate` 用于定义一个逻辑条件表达式，既可以判断单个对象是否满足条件（`evaluateWithObject:`），也可以直接对 `NSArray` / `NSSet` 进行条件过滤。
 
-## 谓词(NSPredicate)
-
-NSPredicate 是 Foundation 框架的类，用来定义一个**逻辑条件**，判断对象是否满足该条件，或对集合进行过滤
-
-
-
-### 谓词的三种创建方式
-
-#### 1.字符串
+### 1. 三种创建方式
 
 ```objc
-NSPredicate* p = [NSPredicate predicateWithFormat:@"name == %@", @"ym"];
-```
+// 1. 格式化字符串（最常用）
+NSPredicate *p1 = [NSPredicate predicateWithFormat:@"name == %@", @"Zysmy"];
 
-在其中最重要的就是它的判断条件，在这里是==，在下面我会介绍更多的逻辑条件
-
-#### 2.Block
-
-```objc
-NSPredicate *p = [NSPredicate predicateWithBlock:^BOOL(id obj, NSDictionary *bindings) {
-    return [obj[@"age"] intValue] > 18;
+// 2. Block 谓词（适合复杂自定义逻辑，支持类型安全与编译检查）
+NSPredicate *p2 = [NSPredicate predicateWithBlock:^BOOL(NSDictionary *obj, NSDictionary *bindings) {
+    return [obj[@"age"] integerValue] > 18;
 }];
+
+// 3. 常量布尔值谓词（始终返回 YES 或 NO）
+NSPredicate *alwaysTrue = [NSPredicate predicateWithValue:YES];
 ```
 
-#### 3.值谓词
+> **安全提醒**：构建格式字符串时，**永远使用 `%@` / `%d` 占位符传参**，不要用 `stringWithFormat:` 直接拼用户输入，防止特殊引号引发谓词语法解析崩溃或注入问题；若动态传入属性名（KeyPath），则使用 `%K` 占位符。
+
+### 2. 常用运算符与匹配关键字
+
+| 关键字 | 作用 | 示例 |
+| --- | --- | --- |
+| `BETWEEN {a, b}` | 闭区间范围判断 | `age BETWEEN {18, 30}` |
+| `IN` | 集合包含判断 | `city IN {'Beijing', 'Shanghai'}` |
+| `BEGINSWITH` | 前缀匹配（`[c]` 忽略大小写，`[d]` 忽略变音符） | `name BEGINSWITH[cd] 'tom'` |
+| `ENDSWITH` | 后缀匹配 | `email ENDSWITH[c] '@gmail.com'` |
+| `CONTAINS` | 子串包含 | `title CONTAINS[cd] 'ios'` |
+| `LIKE` | 通配符模糊匹配（`*` 匹配任意多字符，`?` 匹配单字符） | `name LIKE '*app*'` |
+| `MATCHES` | **整串正则表达式匹配** | `email MATCHES %@` |
+| `AND` / `OR` / `NOT` | 逻辑与、或、非 | `age >= 18 AND city == 'Beijing'` |
+
+组合多个谓词可使用 `NSCompoundPredicate`：
 
 ```objc
-NSPredicate *yes = [NSPredicate predicateWithValue:YES];
+NSPredicate *agePred = [NSPredicate predicateWithFormat:@"age >= %d", 18];
+NSPredicate *namePred = [NSPredicate predicateWithFormat:@"name BEGINSWITH[c] %@", @"a"];
+NSPredicate *combined = [NSCompoundPredicate andPredicateWithSubpredicates:@[agePred, namePred]];
 ```
 
-在这里它始终返回的是YES/NO
-
-
-
-### 谓词的逻辑条件
-
-较为常见的比较运算符例如> = <我就不介绍了,在此介绍较为重要的运算符
-
-1. `BETWEEN {a, b}`
-
-**表示从a到b这个闭区间范围的集合**
-
-2. `IN`
-
-**表示包含于这个集合内的**
+### 3. 数组过滤示例
 
 ```objc
-city IN {'Beijing','Shanghai'}
-```
-
-匹配包含beijing，shanghai的city
-
-3. `BEGINSWITH`
-
-**表示前缀匹配**
-
-```objc
-name BEGINSWITH[cd] 'tom'
-```
-
-忽略大小写和变音符，匹配以 tom 开头的 name
-
-在这里需要补充的是**`[c]`是忽略大小写，`[d]`是忽略变音符,`[cd]`是二者都忽略**
-
-4. `ENDSWITH`
-
-**表示后缀匹配,也可以用[cd]修饰**
-
-5. `CONTAINS`
-
-**表示包含子串**
-
-```objc
-name CONTAINS[cd] 'ym'
-```
-
-忽略大小写和变音符，匹配包含ym这个子串的 name
-
-6. `LIKE`
-
-**表示通配符(* ?),用于模糊匹配字符串,**这个其实功能最为强大，它可以包含上面三个的功能
-
-`*`匹配任意多个字符，`?`匹配单个字符
-
-利用这两个通配符我们可以实现：
-
-前缀匹配
-
-```objc
-name LIKE 'app*'
-```
-
-后缀匹配
-
-```objc
-name LIKE '*app'
-```
-
-包含子串
-
-```objc
-name LIKE '*app*'
-```
-
-当然也可以利用`?`只匹配单个字符的特性实现更精确的匹配
-
-7. `MATCHES`
-
-**用于正则表达式**，对于正则表达式在下面我会具体讲解
-
-```objc
-email MATCHES '.+@.+\\..+'
-```
-
-8. `AND`  `OR` `NOT`
-
-**分别表示与，或，非**
-
-```objc
-age > 18 AND city == 'Beijing'
-role == 'admin' OR role == 'mod'
-NOT (status == 'banned')
-```
-
-9. `NSCompoundPredicate`
-
-**用于多种谓词一起过滤，也就是组合谓词**
-
-```objc
-NSPredicate *p1 = [NSPredicate predicateWithFormat:@"age >= 18"];
-NSPredicate *p2 = [NSPredicate predicateWithFormat:@"name BEGINSWITH[c] 'a'"];
-NSPredicate *combined = [NSCompoundPredicate andPredicateWithSubpredicates:@[p1, p2]];
-```
-
-匹配 age >= 18 且名字以 a 开头（不区分大小写）
-
-### 谓词使用场景
-
-过滤数组
-
-```objc
-NSArray *people = @[@{@"name": @"Tom", @"age": @25},@{@"name": @"Jerry", @"age": @15}, @{@"name": @"Anna", @"age": @30},];
-NSPredicate *p = [NSPredicate predicateWithFormat:@"age >= %d", 18];
-NSArray *adults = [people filteredArrayUsingPredicate:p];
+NSArray *people = @[
+    @{@"name": @"Tom", @"age": @25},
+    @{@"name": @"Jerry", @"age": @15},
+    @{@"name": @"Anna", @"age": @30}
+];
+NSPredicate *adultPred = [NSPredicate predicateWithFormat:@"age >= %d", 18];
+NSArray *adults = [people filteredArrayUsingPredicate:adultPred];
 // 结果：Tom, Anna
 ```
 
+---
 
+## 三、正则表达式核心语法
 
-## 正则表达式
+正则表达式是一种通用的文本模式描述语言，在 iOS 中遵循 ICU 正则引擎规范。
 
-正则表达式本质是一种**模式描述语言**,它利用简单的语法能表示出复杂的含义
+### 1. 常用字符类
 
-### 字符类语法
+| 语法 | 含义 | 示例 |
+| --- | --- | --- |
+| `.` | 除换行符外的任意单个字符 | `a.c` 匹配 `abc`、`a1c` |
+| `\d` / `\D` | 数字 `[0-9]` / 非数字 | `\d{4}` 匹配 4 位数字 |
+| `\w` / `\W` | 单词字符 `[A-Za-z0-9_]` / 非单词字符 | `\w+` |
+| `\s` / `\S` | 空白字符（空格、Tab、换行） / 非空白 | `\s+` |
+| `[...]` / `[^...]` | 字符集合 / 排除集合 | `[aeiou]`、`[^0-9]` |
+| `[\u4e00-\u9fa5]` | 常用中文汉字范围 | 匹配中文姓名 |
 
-1. `.`
+### 2. 量词、贪婪模式与懒惰模式
 
-**任意单字符（除换行）**
+- `*`：0 次或多次；`+`：1 次或多次；`?`：0 次或 1 次；
+- `{n}`：恰好 `n` 次；`{n,}`：至少 `n` 次；`{n,m}`：`n` 到 `m` 次。
 
-```objc
-a.c
-```
-
-**表示a任意字符c**
-
-2. `\d / \D`
-
-**表示数字/非数字**
-
-3. `\w / \W`
-
-**表示单词字符[A-Za-z0-9_] / 非**
-
-4. `\s / \S`
-
-**表示空白符(空格或Tab)/非空白**
-
-5. `[]`
-
-**字符集合，匹配其中一个**
+正则量词默认采用**贪婪模式（尽可能多匹配）**；在量词后紧跟 `?` 即可切换为**懒惰模式（尽可能少匹配）**：
 
 ```objc
-[aeiou]-> a/e/i/o/u
+NSString *html = @"<b>bold</b> and <i>italic</i>";
+
+// 贪婪模式：@"<.+>"  → 从第一个 < 一直吞到最后一个 >，整段作为一个结果：
+// 结果：@[@"<b>bold</b> and <i>italic</i>"]
+
+// 懒惰模式：@"<.+?>" → 遇到最近的 > 即停止，精准拆分每个标签：
+// 结果：@[@"<b>", @"</b>", @"<i>", @"</i>"]
 ```
 
-6. `[^]`
+### 3. Objective-C 中的双反斜杠转义规则
 
-**排除集合**
+在 Objective-C 字符串字面量 `@"..."` 中，单个 `\` 会先被编译器解释为字符串转义符。因此如果想把字面正则 `\.` 或 `\d` 传给正则引擎，必须多写一层反斜杠写成 `\\.` 和 `\\d`：
 
 ```objc
-[^0-9] -> 非数字
+// 常见格式校验正则（用于 NSPredicate MATCHES 时默认全串匹配；用于 NSRegularExpression 建议加 ^ 与 $ 锚点）
+NSString *phonePattern = @"^1[3-9]\\d{9}$";
+NSString *emailPattern = @"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
+NSString *idCardPattern = @"^\\d{6}(18|19|20)\\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])\\d{3}[\\dXx]$";
 ```
 
-7. `[a-z]`
+---
 
-**范围**
+## 四、工程实战：`NSPredicate` vs `NSRegularExpression`
+
+### 1. 使用 `NSPredicate` 做单值整串校验
+
+适合登录注册表单中的一次性合法性判断：
 
 ```objc
-[a-zA-Z]-> 任意字母
+- (BOOL)isValidEmail:(NSString *)email {
+    if (email.length == 0) return NO;
+    NSString *pattern = @"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
+    NSPredicate *predicate = [NSPredicate predicateWithFormat:@"SELF MATCHES %@", pattern];
+    return [predicate evaluateWithObject:email];
+}
 ```
 
-8. `\u4e00-\u9fa5`
+### 2. 使用 `NSRegularExpression` 做子串提取、批量替换与高性能复用
 
-**汉字范围**
-
-### 量词类语法
-
-`*`  `+`  `?`
-
-`*`表示0次或多次, `+`表示1次或多次, `?`表示0次或1次
-
-`{}`
-
-`{n}`恰好n次,`{n, }`至少n次, `{n,m}` n到m次
-
-在这里还有一个**贪婪和懒惰**的语法，在OC中贪婪是默认的,用懒惰模式需要在后面加`?`
-
-**贪婪**：先吃掉整个字符串，再从右往左吐出字符，直到匹配成功（尽可能多）
-
-**懒惰**：从当前位置开始，每次只多吃一个字符，够了就停（尽可能少)
+`NSPredicate` 每次构造都会重新解析规则且只支持“是否全串匹配”；如果需要**提取多个子串、获取匹配位置 `NSRange`、高亮富文本或循环高频校验**，应当使用可预编译复用的 `NSRegularExpression`：
 
 ```objc
-// 正则：<.+>
-NSString *str = @"<b>bold</b> and <i>italic</i>";
-// 贪婪：匹配从第一个 < 到最后一个 >，整段都是"一个结果"
-// 结果：@["<b>bold</b> and <i>italic</i>"]
+NSError *error = nil;
+NSRegularExpression *regex = [NSRegularExpression regularExpressionWithPattern:@"<.+?>"
+                                                                       options:0
+                                                                         error:&error];
+NSString *text = @"<b>bold</b> and <i>italic</i>";
+NSArray<NSTextCheckingResult *> *matches =
+    [regex matchesInString:text options:0 range:NSMakeRange(0, text.length)];
 
-// 懒惰：每个标签单独匹配
-// 结果：@["<b>", "</b>", "<i>", "</i>"]
+for (NSTextCheckingResult *match in matches) {
+    NSLog(@"匹配标签：%@", [text substringWithRange:match.range]);
+}
 ```
 
-这个实例可以发现其实在大多数情况我们应用懒惰模式，不然会将所有内容都混在一起
-
-
-
-### 双反斜杠规则
-
-在不知道这个知识前我其实是有一些疑惑的，因为`.`在正则中表示任意单字符,那么我就想要这个`.`应该怎么做呢,我想到了用OC前面学过的`\`来转义，但在实际我用`\.`还是不行，这是为什么呢
-
-其实是因为在字符串中`\`也不是真正的`\`，它也是一个转义符,我们需要让它的前面再套一个`\`让它成为真正的`\`,也就是`\\.`
-
-这就是OC的双反斜杠规则
-
-
-
-### 常用的正则
-
-```objc
-// 手机号
-@"1[3-9]\\d{9}"
-// 邮箱
-@"[A-Z0-9a-z._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"
-// 身份证
-@"\\d{6}(18|19|20)\\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])\\d{3}[\\dXx]"
-```
-
-
-
-## 利用正则和谓词完成邮箱判断
-
-```objc
-    NSString *email = self.emailView.textField.text;
-    NSString *pattern = @"[A-Z0-9a-z]+@[A-Za-z0-9]+\\.[A-Za-z]{2,}";
-    NSPredicate *predicate = [NSPredicate predicateWithFormat: @"SELF MATCHES %@", pattern];
-    if (![predicate evaluateWithObject:email]) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"注册失败" message:@"邮箱格式不正确" preferredStyle:UIAlertControllerStyleAlert];
-        UIAlertAction *action = [UIAlertAction actionWithTitle:@"确定" style:UIAlertActionStyleDefault handler:nil];
-        [alert addAction:action];
-        [self presentViewController:alert animated:YES completion:nil];
-        return;
-    }
-```
+| 选型维度 | `NSPredicate (MATCHES)` | `NSRegularExpression` |
+| --- | --- | --- |
+| 核心定位 | 布尔整串校验、集合对象过滤 | 文本搜索、分组提取、批量替换 |
+| 复用性能 | 语法简洁，适合低频表单校验 | 可编译缓存单例，适合高频或大文本处理 |
+| 能力支持 | 仅返回 `BOOL` | 返回所有 `NSRange`、捕获组与替换结果 |
