@@ -1,21 +1,313 @@
 ---
 import Layout from "../../layouts/Layout.astro";
 import PostList from "../../features/articles/PostList.astro";
-import {chronologicalPosts,getTags,getCategories} from "../../utils/posts";
-export async function getStaticPaths(){
-  const labels=[...(await getTags()),...(await getCategories())].map(t=>t.name.toLowerCase());
-  return [...new Set(["all",...labels])].map(slug=>({params:{slug}}));
+import { profile } from "../../data/profile";
+import { catalog } from "../../features/lab/catalog.mjs";
+import { chronologicalPosts, getTags, getCategories } from "../../utils/posts";
+
+export async function getStaticPaths() {
+  const labels = [...(await getTags()), ...(await getCategories())].map((t) =>
+    t.name.toLowerCase(),
+  );
+  return [...new Set(["all", ...labels])].map((slug) => ({ params: { slug } }));
 }
-const {slug}=Astro.params;
-const posts=await chronologicalPosts();
-const categories=await getCategories();
-const tags=await getTags();
-const selected=[...categories,...tags].find(t=>t.name.toLowerCase()===slug)?.name;
-const filtered=posts.filter(p=>slug==="all" || [p.data.category,...p.data.tags].some(t=>t.toLowerCase()===slug));
+
+const { slug } = Astro.params;
+const posts = await chronologicalPosts();
+const categories = await getCategories();
+const tags = await getTags();
+const selected = [...categories, ...tags].find(
+  (t) => t.name.toLowerCase() === slug,
+)?.name;
+const filtered = posts.filter(
+  (p) =>
+    slug === "all" ||
+    [p.data.category, ...p.data.tags].some((t) => t.toLowerCase() === slug),
+);
+const seriesList = [
+  ...new Set(posts.flatMap((p) => (p.data.series ? [p.data.series] : []))),
+];
 ---
-<Layout title={selected || "文章"} showSidebar={false}><div class="library">
-<h1>{selected || "文章"}</h1>
-<nav aria-label="阅读工具"><a href="/search/">全文搜索</a><a href="/articles/series/">文章系列</a><a href="/articles/archive/">按年归档</a></nav>
-<div class="filters"><a href="/categories/all/">全部文章</a>
-{[{name:"分类",items:categories},{name:"标签",items:tags}].map(group=><div><b>{group.name}</b>{group.items.map(t=><a aria-current={t.name===selected?"page":undefined} href={`/categories/${t.name.toLowerCase()}/`}>{t.name}</a>)}</div>)}</div>
-<p>{filtered.length} 篇文章</p><PostList posts={filtered}/></div></Layout>
+
+<Layout title={selected || "文章"} showSidebar={false}>
+  <div class="library-shell">
+    <header class="library-head">
+      <p class="eyebrow">WRITING ARCHIVE · {filtered.length} POSTS</p>
+      <h1>{selected ? `# ${selected}` : "文章列表"}</h1>
+      <p>
+        {selected
+          ? `共筛选出 ${filtered.length} 篇与「${selected}」相关的 iOS 技术笔记。`
+          : "所有的底层探索、源码拆解与工程记录，都在这里留下足迹。"}
+      </p>
+      <nav class="library-subnav" aria-label="阅读工具">
+        <a href="/search/" class="subnav-chip">全文搜索</a>
+        <a href="/articles/series/" class="subnav-chip">文章系列</a>
+        <a href="/articles/archive/" class="subnav-chip">按年归档</a>
+        {selected && <a href="/categories/all/" class="subnav-chip">清除筛选 ×</a>}
+      </nav>
+    </header>
+
+    <div class="articles-layout">
+      <div class="articles-main">
+        <section class="filter-strip" aria-label="按分类和标签筛选">
+          <div class="filter-row">
+            <span class="filter-label eyebrow">分类</span>
+            <div class="filter-chips">
+              <a
+                href="/categories/all/"
+                class="filter-chip"
+                aria-current={slug === "all" ? "page" : undefined}
+              >
+                全部 <span>{posts.length}</span>
+              </a>
+              {categories.map((c) => (
+                <a
+                  href={`/categories/${c.name.toLowerCase()}/`}
+                  class="filter-chip"
+                  aria-current={c.name === selected ? "page" : undefined}
+                >
+                  {c.name} <span>{c.count}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <span class="filter-label eyebrow">标签</span>
+            <div class="filter-chips">
+              {tags.map((t) => (
+                <a
+                  href={`/categories/${t.name.toLowerCase()}/`}
+                  class="filter-chip"
+                  aria-current={t.name === selected ? "page" : undefined}
+                >
+                  #{t.name} <span>{t.count}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <PostList posts={filtered} grouped={true} />
+      </div>
+
+      <aside class="articles-rail" aria-label="站点导航卡片">
+        <section class="rail-card">
+          <div class="rail-author">
+            <span class="rail-monogram" aria-hidden="true">{profile.name[0]}</span>
+            <div>
+              <strong>{profile.name}</strong>
+              <span class="mono-meta">iOS Engineering</span>
+            </div>
+          </div>
+          <p class="rail-bio">{profile.introduction}</p>
+          <div class="rail-links">
+            <a href="/about/">关于我 ↗</a>
+            <a href="/wall/">留言墙</a>
+          </div>
+        </section>
+
+        {seriesList.length > 0 && (
+          <section class="rail-card">
+            <h2 class="eyebrow">ARTICLE SERIES</h2>
+            <ul class="rail-list">
+              {seriesList.map((name) => (
+                <li>
+                  <a href={`/articles/series/${encodeURIComponent(name)}/`}>
+                    <span>{name}</span>
+                    <span aria-hidden="true">→</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section class="rail-card rail-card--tint">
+          <span class="eyebrow">INTERACTIVE LAB</span>
+          <strong class="rail-promo-title">动手验证底层机制</strong>
+          <p class="rail-bio">
+            已上线 {catalog.length} 个 iOS 交互实验，覆盖 ARC、Runtime、GCD、RunLoop 与 Block。
+          </p>
+          <a href="/lab/" class="rail-cta">前往实验室 ↗</a>
+        </section>
+      </aside>
+    </div>
+  </div>
+</Layout>
+
+<style>
+  .articles-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 272px;
+    gap: 40px;
+    align-items: start;
+  }
+
+  .articles-main {
+    min-width: 0;
+  }
+
+  .filter-strip {
+    display: grid;
+    gap: 12px;
+    padding: 16px 18px;
+    margin-bottom: 28px;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .filter-row {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    background: var(--surface-muted);
+    border: 1px solid transparent;
+    transition: border-color var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease), background-color var(--motion-fast) var(--ease);
+  }
+
+  .filter-chip span {
+    font-family: var(--font-code);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .filter-chip:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+
+  .filter-chip[aria-current="page"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .filter-chip[aria-current="page"] span {
+    color: var(--accent);
+  }
+
+  .articles-rail {
+    position: sticky;
+    top: 80px;
+    display: grid;
+    gap: 16px;
+  }
+
+  .rail-card {
+    padding: 18px;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    display: grid;
+    gap: 10px;
+  }
+
+  .rail-card--tint {
+    background: var(--surface-tint);
+  }
+
+  .rail-author {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .rail-monogram {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-muted);
+    color: var(--accent);
+    display: inline-grid;
+    place-items: center;
+    font: italic 700 18px Georgia, serif;
+    flex-shrink: 0;
+  }
+
+  .rail-author strong {
+    display: block;
+    font-size: 15px;
+    color: var(--text);
+  }
+
+  .rail-bio {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-muted);
+  }
+
+  .rail-links {
+    display: flex;
+    gap: 14px;
+    font-size: 13px;
+  }
+
+  .rail-list {
+    display: grid;
+    gap: 4px;
+  }
+
+  .rail-list a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    margin-inline: -8px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    color: var(--text-secondary);
+  }
+  .rail-list a:hover {
+    background: var(--surface-muted);
+    color: var(--accent);
+  }
+
+  .rail-promo-title {
+    font-size: 16px;
+    color: var(--text);
+  }
+
+  .rail-cta {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  @media (max-width: 1023px) {
+    .articles-layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 28px;
+    }
+    .articles-rail {
+      position: static;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    }
+  }
+
+  @media (max-width: 560px) {
+    .filter-row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+    }
+  }
+</style>

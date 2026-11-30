@@ -1,9 +1,4 @@
 ---
-// ==============================
-// 相册详情页 [slug].astro — 从 JSON 数据读取
-// ==============================
-// 数据由 scripts/generate-album-data.mjs 在构建前生成
-// ==============================
 import Layout from "../../layouts/Layout.astro";
 import HeaderBanner from "../../components/HeaderBanner.astro";
 import { PAGE_BG_MAP } from "../../consts";
@@ -23,7 +18,7 @@ if (!album) {
 const images = album.images;
 const coverImage = images[0] || PAGE_BG_MAP.album;
 const count = images.length;
-const date = "2026-05-18";
+const date = album.date || "2026-05-18";
 ---
 
 <Layout
@@ -33,90 +28,152 @@ const date = "2026-05-18";
 >
   <div slot="banner">
     <HeaderBanner
+      subtitle={`ALBUM · ${count} PHOTOS · ${date}`}
       title={album.name}
-      description={`${count} 张 · ${date}`}
+      description="点击任意照片可全屏预览，支持键盘方向键与手势切换。"
       bgImage={coverImage}
     />
   </div>
 
-  <!-- 返回相册链接 -->
-  <div class="mb-6">
-    <a
-      href="/album"
-      class="inline-flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400
-             hover:text-primary-600 dark:hover:text-primary-400 no-underline transition-colors"
-    >
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <path d="M15 18l-6-6 6-6" />
-      </svg>
-      返回相册
-    </a>
+  <div class="album-detail-bar">
+    <a href="/album/" class="subnav-chip">← 返回相册</a>
+    <span class="mono-meta">共 {count} 张原图</span>
   </div>
 
-  <!-- 图片网格 -->
-  <div class="grid gap-3 sm:gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+  <div class="photo-grid">
     {images.map((src, i) => (
-      <div
-        class="card overflow-hidden group cursor-pointer aspect-[4/3]"
+      <button
+        type="button"
+        class="photo-tile"
         data-pswp-src={src}
         data-pswp-width="1200"
         data-pswp-height="900"
+        aria-label={`查看大图：${album.name} 第 ${i + 1} 张`}
       >
         <img
           src={src}
           alt={`${album.name} - ${i + 1}`}
-          class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-500"
           loading="lazy"
+          decoding="async"
         />
-      </div>
+      </button>
     ))}
   </div>
 
   {images.length === 0 && (
-    <div class="card p-12 text-center text-gray-400 dark:text-gray-500">
-      <p class="text-lg mb-2">暂无照片</p>
-      <p class="text-sm">该专辑暂无可用图片</p>
+    <div class="album-empty">
+      <p>暂无照片</p>
+      <span class="mono-meta">该专辑暂无可用图片</span>
     </div>
   )}
 
-  <!-- PhotoSwipe 预览根元素 -->
   <div id="pswp-gallery" class="hidden"></div>
 </Layout>
 
+<style>
+  .album-detail-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .photo-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    padding-bottom: 32px;
+  }
+
+  .photo-tile {
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-media);
+    overflow: hidden;
+    background: var(--surface-muted);
+    aspect-ratio: 4 / 3;
+    cursor: pointer;
+    display: block;
+    transition: border-color var(--motion-fast) var(--ease), transform var(--motion-base) var(--ease-spring);
+  }
+
+  .photo-tile:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+
+  .photo-tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 380ms var(--ease-spring);
+  }
+
+  .photo-tile:hover img {
+    transform: scale(1.04);
+  }
+
+  .album-empty {
+    padding: 48px 24px;
+    border-radius: var(--radius-card);
+    border: 1px dashed var(--border-strong);
+    text-align: center;
+    color: var(--text-muted);
+  }
+
+  @media (max-width: 1023px) {
+    .photo-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    .photo-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+  }
+</style>
+
 <script>
-import PhotoSwipe from "photoswipe";
-import "photoswipe/dist/photoswipe.css";
+  import PhotoSwipe from "photoswipe";
+  import "photoswipe/dist/photoswipe.css";
 
-document.querySelectorAll("[data-pswp-src]").forEach((el) => {
-  el.addEventListener("click", async () => {
-    const src = el.dataset.pswpSrc || "";
-    const allImages = Array.from(document.querySelectorAll("[data-pswp-src]"))
-      .map((e) => ({
-        src: e.dataset.pswpSrc || "",
-        width: parseInt(e.dataset.pswpWidth || "1200"),
-        height: parseInt(e.dataset.pswpHeight || "900"),
-      }))
-      .filter((img) => img.src);
+  const tiles = [...document.querySelectorAll<HTMLElement>("[data-pswp-src]")];
 
-    const startIndex = allImages.findIndex((img) => img.src === src);
-    const pswpElement = document.getElementById("pswp-gallery")!;
-    pswpElement.classList.remove("hidden");
+  tiles.forEach((el) => {
+    el.addEventListener("click", () => {
+      const src = el.dataset.pswpSrc || "";
+      const allImages = tiles
+        .map((node) => {
+          const img = node.querySelector<HTMLImageElement>("img");
+          const w = img?.naturalWidth || parseInt(node.dataset.pswpWidth || "1200", 10);
+          const h = img?.naturalHeight || parseInt(node.dataset.pswpHeight || "900", 10);
+          return { src: node.dataset.pswpSrc || "", width: w, height: h };
+        })
+        .filter((item) => item.src);
 
-    const lightbox = new PhotoSwipe({
-      dataSource: allImages,
-      pswpModule: () => PhotoSwipe,
-      // @ts-ignore
-      element: pswpElement,
-      index: startIndex >= 0 ? startIndex : 0,
-      bgOpacity: 0.92,
-      spacing: 0.1,
-      allowPanToNext: true,
-      loop: true,
-      showHideAnimationType: "fade",
-      preload: [1, 2],
+      const startIndex = allImages.findIndex((item) => item.src === src);
+      const pswpElement = document.getElementById("pswp-gallery")!;
+      pswpElement.classList.remove("hidden");
+
+      const lightbox = new PhotoSwipe({
+        dataSource: allImages,
+        pswpModule: () => PhotoSwipe,
+        // @ts-ignore
+        element: pswpElement,
+        index: startIndex >= 0 ? startIndex : 0,
+        bgOpacity: 0.92,
+        spacing: 0.1,
+        allowPanToNext: true,
+        loop: true,
+        showHideAnimationType: "fade",
+        preload: [1, 2],
+      });
+
+      lightbox.init();
     });
-
-    lightbox.init();
   });
-});
 </script>

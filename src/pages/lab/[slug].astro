@@ -4,51 +4,77 @@ import Playground from "../../features/lab/Playground.astro";
 import { catalog } from "../../features/lab/catalog.mjs";
 import { chronologicalPosts, postPath } from "../../utils/posts";
 import "../../styles/lab.css";
+
 export function getStaticPaths() {
   return catalog.map((item) => ({
     params: { slug: item.slug },
     props: { item },
   }));
 }
+
 const { item } = Astro.props;
 const posts = (await chronologicalPosts())
   .filter((p) => p.data.tags.some((t) => item.tags.includes(t)))
   .slice(0, 3);
 ---
 
-<Layout title={item.title} description={item.intro} showSidebar={false}
-  ><div class="lab-page">
-    <a href="/lab/">← 所有实验</a><header class="lab-intro">
-      <small>{item.category} · {item.level} · 预计 {item.minutes} 分钟</small
-      ><h1>{item.title}</h1><p>{item.intro}</p>
+<Layout title={item.title} description={item.intro} showSidebar={false}>
+  <div class="lab-page">
+    <a href="/lab/" class="lab-back">← 所有交互实验</a>
+
+    <header class="lab-intro">
+      <p class="eyebrow">{item.category} · {item.level} · 预计 {item.minutes} 分钟</p>
+      <h1>{item.title}</h1>
+      <p>{item.intro}</p>
     </header>
-    <div class="lab-brief">
-      <p><strong>学习目标</strong> {item.goal}</p><p>
-        <strong>前置知识</strong>
-        {item.prerequisite}
-      </p><p><strong>核心概念</strong> {item.keywords.join(" / ")}</p>
+
+    <div class="lab-brief-grid">
+      <div class="lab-brief-item">
+        <span>LEARNING GOAL · 学习目标</span>
+        <p>{item.goal}</p>
+      </div>
+      <div class="lab-brief-item">
+        <span>PREREQUISITE · 前置知识</span>
+        <p>{item.prerequisite}</p>
+      </div>
+      <div class="lab-brief-item">
+        <span>CORE CONCEPTS · 核心概念</span>
+        <p>{item.keywords.join(" / ")}</p>
+      </div>
     </div>
-    <p class="lab-scope"><strong>教学模型</strong> {item.scope}</p>
+
+    <p class="lab-scope">
+      <strong>教学模型说明</strong>
+      {item.scope}
+    </p>
+
     <Playground slug={item.slug} />
+
     <div class="lab-notes">
-      <section>
-        <h2>技术笔记</h2>{
-          item.notes.map((note, i) => (
-            <p>
-              <strong>{["原理", "开发场景", "常见问题"][i]}</strong> {note}
-            </p>
-          ))
-        }<a href={item.source}>阅读技术文档 ↗</a>
+      <section class="lab-note-card">
+        <h2>技术笔记</h2>
+        {item.notes.map((note, i) => (
+          <p>
+            <strong>{["原理", "开发场景", "常见问题"][i]}</strong>
+            {note}
+          </p>
+        ))}
+        <a href={item.source} target="_blank" rel="noopener noreferrer" class="lab-enter">
+          阅读官方文档参考 ↗
+        </a>
       </section>
-      <section>
-        <h2>相关文章</h2>{
-          posts.map((p) => (
-            <p>
-              <a href={postPath(p)}>{p.data.title}</a>
-            </p>
-          ))
-        }
+
+      <section class="lab-note-card">
+        <h2>相关文章</h2>
+        <div class="lab-related-list">
+          {posts.map((p) => (
+            <a href={postPath(p)}>
+              <span>{p.data.title}</span>
+              <span aria-hidden="true">→</span>
+            </a>
+          ))}
+        </div>
       </section>
     </div>
-  </div></Layout
->
+  </div>
+</Layout>

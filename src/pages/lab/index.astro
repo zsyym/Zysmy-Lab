@@ -2,73 +2,112 @@
 import Layout from "../../layouts/Layout.astro";
 import { catalog } from "../../features/lab/catalog.mjs";
 import "../../styles/lab.css";
+
 const categories = [...new Set(catalog.map((item) => item.category))];
 ---
 
 <Layout title="Interactive iOS Lab" showSidebar={false}>
   <div class="lab-page">
     <header class="lab-intro">
-      <h1>Interactive iOS Lab</h1><p lang="en">
+      <p class="eyebrow">INTERACTIVE WORKBENCH · {catalog.length} EXPERIMENTS</p>
+      <h1>Interactive iOS Lab</h1>
+      <p class="lab-intro-en" lang="en">
         Explore how iOS works, one interaction at a time.
-      </p><p>通过可交互的可视化实验，理解 iOS 底层运行机制。</p>
+      </p>
+      <p>通过确定性状态机与交互式关系图，亲手验证 Objective-C Runtime、ARC、GCD、RunLoop 与 Block 底层机制。</p>
     </header>
-    <div class="lab-filter">
-      <label
-        >实验分类<select id="category"
-          ><option value="">全部分类</option>{
-            categories.map((c) => <option>{c}</option>)
-          }</select
-        ></label
-      >
-      <label
-        >搜索实验<input
+
+    <div class="lab-toolbar">
+      <div class="lab-cat-pills" role="group" aria-label="按实验分类筛选">
+        <button type="button" class="lab-cat-pill" data-cat="" aria-pressed="true">
+          全部 ({catalog.length})
+        </button>
+        {categories.map((c) => (
+          <button type="button" class="lab-cat-pill" data-cat={c} aria-pressed="false">
+            {c}
+          </button>
+        ))}
+      </div>
+
+      <div class="lab-search-wrap">
+        <label for="category" class="sr-only">实验分类</label>
+        <select id="category" hidden>
+          <option value="">全部分类</option>
+          {categories.map((c) => <option value={c}>{c}</option>)}
+        </select>
+
+        <label for="keyword" class="sr-only">搜索实验</label>
+        <input
           type="search"
           id="keyword"
-          placeholder="如 weak、调度或 Timer"
-        /></label>
+          placeholder="搜索实验，如 weak、IMP…"
+          autocomplete="off"
+        />
+      </div>
     </div>
+
     <div class="lab-list">
-      {
-        catalog.map((item) => (
-          <section class="lab-item" data-category={item.category}>
-            <>
-              <small>
-                {item.category} · {item.level} · 预计 {item.minutes} 分钟
-              </small>
-              <h2>
-                <a href={`/lab/${item.slug}/`}>{item.title}</a>
-              </h2>
-              <p>{item.intro}</p>
-            </>
-            <div class="lab-bottom">
-              <>
-                <span>{item.keywords.join(" / ")}</span>
-                <a href={`/lab/${item.slug}/`}>进入实验 ↗</a>
-              </>
+      {catalog.map((item, idx) => (
+        <section class="lab-item" data-category={item.category}>
+          <div>
+            <div class="lab-item-meta">
+              <span class="eyebrow">{item.category}</span>
+              <span class="mono-meta">
+                {idx === 0 ? "推荐入门 · " : ""}{item.level} · 约 {item.minutes} 分钟
+              </span>
             </div>
-          </section>
-        ))
-      }
+            <h2>
+              <a href={`/lab/${item.slug}/`}>{item.title}</a>
+            </h2>
+            <p>{item.intro}</p>
+          </div>
+
+          <div class="lab-bottom">
+            <div class="lab-keywords">
+              {item.keywords.map((kw) => (
+                <span class="tag">{kw}</span>
+              ))}
+            </div>
+            <a href={`/lab/${item.slug}/`} class="lab-enter">
+              进入实验 <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </section>
+      ))}
     </div>
-    <p id="no-matches" hidden role="status">
-      没有匹配的实验。请清除关键词或选择全部分类。
+
+    <p id="no-matches" hidden role="status" class="mono-meta" style="margin-top: 24px;">
+      没有匹配的实验。请清除关键词或切换全部分类。
     </p>
-  </div></Layout
->
+  </div>
+</Layout>
+
 <script>
   const category = document.querySelector<HTMLSelectElement>("#category")!;
   const keyword = document.querySelector<HTMLInputElement>("#keyword")!;
+  const pills = [...document.querySelectorAll<HTMLButtonElement>(".lab-cat-pill")];
   const cards = [...document.querySelectorAll<HTMLElement>(".lab-item")];
+
   function filter() {
     const query = keyword.value.trim().toLowerCase();
-    for (const card of cards)
+    for (const card of cards) {
       card.hidden =
         Boolean(category.value && card.dataset.category !== category.value) ||
         !card.textContent?.toLowerCase().includes(query);
+    }
     document.querySelector<HTMLElement>("#no-matches")!.hidden = cards.some(
       (card) => !card.hidden,
     );
   }
+
+  pills.forEach((pill) => {
+    pill.addEventListener("click", () => {
+      category.value = pill.dataset.cat || "";
+      pills.forEach((p) => p.setAttribute("aria-pressed", String(p === pill)));
+      filter();
+    });
+  });
+
   category.onchange = filter;
   keyword.oninput = filter;
 </script>

@@ -23,6 +23,8 @@ Phase 2 首页（`ba18cb0`）与 Phase 3 文章系统（`8efb383`）已完成开
 
 **Phase 5 · 开发及本地验证完成，待站主验收。** /lab/ 已提供 ARC、消息发送、GCD、RunLoop 和 Block 五个独立实验。20 项状态测试通过。浏览器在 390、768、1440px 的深浅主题核对详情页，并验证 11 条操作路径、重置、时间线、筛选和原首页及文章实验。远程交付以本提交对应的 Cloudflare Pages Preview 运行为准。
 
+**Visual Redesign — Reference-driven UI/UX Refactoring · 已完成开发、两轮浏览器多视口验收与构建，待站主预览验收。** 参考 `https://www.tommywutong.cn/` 重构全站视觉体系（`docs/VISUAL_REDESIGN_PLAN.md`、`docs/DESIGN_SYSTEM.md`），升级深石板/暖纸双主题、滚动胶囊导航栏、有机波浪页脚、首页 8 列非对称 Bento（含 ARC 交互实验、翻转聚焦卡、App 图标坞、知识库/最新笔记长栏、相册叠放切片与灯箱、摄影手记卡），以及文章时间轴、阅读页代码框/目录、iOS 实验室工作台与相册/关于/留言/资源子页。Phase 4（Deferred）与 ISSUE-001/002/003 均保持原状态未变更。
+
 ## 技术方案与依赖
 
 | 功能 | 方案与依赖 |

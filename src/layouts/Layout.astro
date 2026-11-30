@@ -1,10 +1,4 @@
 ---
-// ============================================
-// Layout.astro — 核心全局布局
-// ============================================
-// 三区布局：Header（全宽）+ 主体（侧边栏 + 内容）+ Footer（全宽）
-// 侧边栏默认在左侧，通过 sidebarPosition 可切换至右侧
-// ============================================
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import Sidebar from "../components/Sidebar.astro";
@@ -12,32 +6,30 @@ import { SITE, UMAMI_CONFIG } from "../consts";
 import "../styles/global.css";
 
 interface Props {
-  /** 页面标题（会拼接站点名） */
   title?: string;
-  /** 页面 meta description */
   description?: string;
-  /** 是否显示侧边栏（默认 true） */
   showSidebar?: boolean;
-  /** 侧边栏位置 "left" | "right"（默认 left） */
   sidebarPosition?: "left" | "right";
-  /** 自定义 og:image */
   ogImage?: string;
+  fullBleed?: boolean;
 }
 
 const {
   title,
   description = SITE.description,
-  showSidebar = true,
+  showSidebar = false,
   sidebarPosition = "left",
   ogImage = "/images/back.jpg",
+  fullBleed = false,
 } = Astro.props;
 
 const fullTitle = title ? `${title} | ${SITE.title}` : SITE.title;
 const isSidebarLeft = sidebarPosition === "left";
+const hasBanner = Astro.slots.has("banner");
 ---
 
 <!doctype html>
-<html lang="zh-CN" class="scroll-smooth">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -77,8 +69,6 @@ const isSidebarLeft = sidebarPosition === "left";
         if (event.key === "theme" || event.key === null) applyTheme(event.newValue);
       });
     </script>
-    <!-- Umami 统计（配置在 src/consts.ts → UMAMI_CONFIG） -->
-    <!-- 部署时替换为你的真实 Umami 地址 -->
     <script
       defer
       src={UMAMI_CONFIG.scriptUrl}
@@ -88,38 +78,38 @@ const isSidebarLeft = sidebarPosition === "left";
   </head>
 
   <body class="min-h-screen flex flex-col">
-    <!-- ====== 顶部导航 ====== -->
     <a class="skip-link" href="#main">跳至正文</a>
     <Header />
 
-    <!-- ====== 全宽 Banner（由各页面通过 slot="banner" 注入） ====== -->
     <slot name="banner" />
 
-    <!-- ====== 主体区域：侧边栏 + 内容 ====== -->
-    <main id="main" tabindex="-1" class="shell flex-1 py-8">
-      <div class="flex flex-col lg:flex-row gap-8">
-        {
-          /* ---- 侧边栏在左侧 ---- */
-          showSidebar && isSidebarLeft && (
-            <Sidebar position="left" />
-          )
-        }
-
-        <!-- ---- 内容区 ---- -->
-        <div class="flex-1 min-w-0">
+    {fullBleed ? (
+      <main id="main" tabindex="-1" class="site-main site-main--with-banner">
+        <slot />
+      </main>
+    ) : (
+      <main
+        id="main"
+        tabindex="-1"
+        class:list={[
+          "shell site-main",
+          hasBanner && "site-main--with-banner pt-8",
+        ]}
+      >
+        {showSidebar ? (
+          <div class="flex flex-col lg:flex-row gap-8">
+            {isSidebarLeft && <Sidebar position="left" />}
+            <div class="flex-1 min-w-0">
+              <slot />
+            </div>
+            {!isSidebarLeft && <Sidebar position="right" />}
+          </div>
+        ) : (
           <slot />
-        </div>
+        )}
+      </main>
+    )}
 
-        {
-          /* ---- 侧边栏在右侧 ---- */
-          showSidebar && !isSidebarLeft && (
-            <Sidebar position="right" />
-          )
-        }
-      </div>
-    </main>
-
-    <!-- ====== 底部页脚 ====== -->
     <Footer />
   </body>
 </html>

@@ -1,0 +1,416 @@
+---
+import albums from "../../data/albums.json";
+
+const totalPhotos = albums.reduce((sum, album) => sum + album.count, 0);
+
+// Pick real scenic frames from both albums so the stack displays balanced photography
+const curated: { src: string; album: string; slug: string; date: string }[] = [];
+const city = albums.find((a) => a.name === "城市");
+const daily = albums.find((a) => a.name === "日常");
+
+if (city) {
+  for (const idx of [0, 1, 2, 4]) {
+    if (city.images[idx]) {
+      curated.push({ src: city.images[idx], album: city.name, slug: city.slug, date: city.date });
+    }
+  }
+}
+if (daily) {
+  for (const idx of [3, 4]) {
+    if (daily.images[idx]) {
+      curated.push({ src: daily.images[idx], album: daily.name, slug: daily.slug, date: daily.date });
+    }
+  }
+}
+
+const deckItems = curated.length > 0
+  ? curated
+  : albums.map((a) => ({ src: a.cover, album: a.name, slug: a.slug, date: a.date }));
+---
+
+<section class="photo-deck-module" data-deck={JSON.stringify(deckItems)}>
+  <header class="deck-head">
+    <div class="deck-title-group">
+      <h2>相册切片</h2>
+      <span class="mono-meta">{totalPhotos} 张</span>
+    </div>
+    <a href="/album/" class="deck-more">
+      浏览相册 <span aria-hidden="true">↗</span>
+    </a>
+  </header>
+
+  <div class="deck-stage" data-deck-stage>
+    {deckItems.slice(0, 3).map((item, i) => (
+      <button
+        type="button"
+        class="deck-card"
+        data-layer={i}
+        aria-label={i === 0 ? `预览照片：${item.album}` : undefined}
+        tabindex={i === 0 ? 0 : -1}
+      >
+        <img
+          src={item.src}
+          alt={`${item.album} 摄影作品`}
+          loading={i === 0 ? "eager" : "lazy"}
+          decoding="async"
+        />
+      </button>
+    ))}
+  </div>
+
+  <footer class="deck-foot">
+    <div class="deck-meta">
+      <span class="mono-meta deck-index" data-deck-index>
+        01 / {String(deckItems.length).padStart(2, "0")}
+      </span>
+      <span class="mono-meta" data-deck-album>{deckItems[0]?.album}</span>
+    </div>
+
+    <div class="deck-controls">
+      <span class="deck-hint">点击放大</span>
+      <button type="button" class="deck-nav-btn" data-deck-prev aria-label="上一张照片">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6"></path>
+        </svg>
+      </button>
+      <button type="button" class="deck-nav-btn" data-deck-next aria-label="下一张照片">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m9 18 6-6-6-6"></path>
+        </svg>
+      </button>
+    </div>
+  </footer>
+
+  <dialog class="deck-dialog" data-deck-dialog aria-label="照片预览">
+    <div class="dialog-shell">
+      <header class="dialog-head">
+        <div class="dialog-meta">
+          <strong data-dialog-album>{deckItems[0]?.album}</strong>
+          <span class="mono-meta" data-dialog-counter>01 / {String(deckItems.length).padStart(2, "0")}</span>
+        </div>
+        <div class="dialog-actions">
+          <a href={`/album/${deckItems[0]?.slug}/`} data-dialog-link class="dialog-album-link">
+            前往专辑 ↗
+          </a>
+          <button type="button" class="dialog-close" data-dialog-close aria-label="关闭照片预览">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+      <div class="dialog-media">
+        <img src={deckItems[0]?.src} alt="相册预览" data-dialog-img />
+      </div>
+      <footer class="dialog-foot">
+        <button type="button" class="deck-nav-btn" data-dialog-prev aria-label="上一张">←</button>
+        <button type="button" class="deck-nav-btn" data-dialog-next aria-label="下一张">→</button>
+      </footer>
+    </div>
+  </dialog>
+</section>
+
+<script>
+  for (const mod of document.querySelectorAll<HTMLElement>(".photo-deck-module")) {
+    if (mod.dataset.bound === "true") continue;
+    mod.dataset.bound = "true";
+
+    const items = JSON.parse(mod.dataset.deck!) as {
+      src: string;
+      album: string;
+      slug: string;
+      date: string;
+    }[];
+    if (items.length === 0) continue;
+
+    let current = 0;
+    const cards = [...mod.querySelectorAll<HTMLButtonElement>(".deck-card")];
+    const indexEl = mod.querySelector("[data-deck-index]")!;
+    const albumEl = mod.querySelector("[data-deck-album]")!;
+    const prevBtn = mod.querySelector("[data-deck-prev]")!;
+    const nextBtn = mod.querySelector("[data-deck-next]")!;
+    const dialog = mod.querySelector<HTMLDialogElement>("[data-deck-dialog]")!;
+    const dialogImg = mod.querySelector<HTMLImageElement>("[data-dialog-img]")!;
+    const dialogAlbum = mod.querySelector("[data-dialog-album]")!;
+    const dialogCounter = mod.querySelector("[data-dialog-counter]")!;
+    const dialogLink = mod.querySelector<HTMLAnchorElement>("[data-dialog-link]")!;
+    const dialogClose = mod.querySelector<HTMLButtonElement>("[data-dialog-close]")!;
+    const dialogPrev = mod.querySelector<HTMLButtonElement>("[data-dialog-prev]")!;
+    const dialogNext = mod.querySelector<HTMLButtonElement>("[data-dialog-next]")!;
+
+    const pad = (n: number) => String(n).padStart(2, "0");
+
+    function render() {
+      const total = items.length;
+      cards.forEach((card, layer) => {
+        const item = items[(current + layer) % total];
+        const img = card.querySelector("img")!;
+        img.src = item.src;
+        img.alt = `${item.album} 摄影作品`;
+        if (layer === 0) {
+          card.setAttribute("aria-label", `预览照片：${item.album}（${pad(current + 1)} / ${pad(total)}）`);
+        }
+      });
+      const active = items[current];
+      const counterStr = `${pad(current + 1)} / ${pad(total)}`;
+      indexEl.textContent = counterStr;
+      albumEl.textContent = active.album;
+      dialogImg.src = active.src;
+      dialogImg.alt = `${active.album} 摄影作品`;
+      dialogAlbum.textContent = active.album;
+      dialogCounter.textContent = counterStr;
+      dialogLink.href = `/album/${encodeURIComponent(active.slug)}/`;
+    }
+
+    const step = (delta: number) => {
+      current = (current + delta + items.length) % items.length;
+      render();
+    };
+
+    prevBtn.addEventListener("click", () => step(-1));
+    nextBtn.addEventListener("click", () => step(1));
+    dialogPrev.addEventListener("click", () => step(-1));
+    dialogNext.addEventListener("click", () => step(1));
+
+    cards[0]?.addEventListener("click", () => {
+      render();
+      dialog.showModal();
+    });
+
+    dialogClose.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") step(-1);
+      if (event.key === "ArrowRight") step(1);
+    });
+  }
+</script>
+
+<style>
+  .photo-deck-module {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    height: 100%;
+    padding: 4px 2px;
+  }
+
+  .deck-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .deck-title-group {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .deck-head h2 {
+    font-size: 16px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--text);
+    margin: 0;
+  }
+
+  .deck-more {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  .deck-more:hover {
+    color: var(--accent);
+  }
+
+  .deck-stage {
+    position: relative;
+    height: 224px;
+    width: 100%;
+    padding-right: 26px;
+  }
+
+  .deck-card {
+    position: absolute;
+    inset: 0 26px 0 0;
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--surface);
+    box-shadow: var(--shadow-raised);
+    cursor: pointer;
+    transition: transform var(--motion-base) var(--ease-spring), opacity var(--motion-base) var(--ease), border-color var(--motion-fast) var(--ease);
+  }
+
+  .deck-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .deck-card[data-layer="0"] {
+    z-index: 3;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  .deck-card[data-layer="0"]:hover {
+    transform: translate3d(0, -2px, 0) scale(1.005);
+    border-color: var(--accent);
+  }
+
+  .deck-card[data-layer="1"] {
+    z-index: 2;
+    transform: translate3d(14px, 3px, 0) scale(0.955) rotate(1deg);
+    opacity: 0.72;
+    pointer-events: none;
+  }
+
+  .deck-card[data-layer="2"] {
+    z-index: 1;
+    transform: translate3d(26px, 6px, 0) scale(0.91) rotate(2deg);
+    opacity: 0.42;
+    pointer-events: none;
+  }
+
+  .deck-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .deck-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .deck-index {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .deck-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .deck-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-right: 4px;
+  }
+
+  .deck-nav-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-secondary);
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+    transition: border-color var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease), background-color var(--motion-fast) var(--ease);
+  }
+  .deck-nav-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--surface-raised);
+  }
+
+  .deck-dialog {
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    color: var(--text);
+    width: min(92vw, 860px);
+    max-height: 88dvh;
+    box-shadow: var(--shadow-overlay);
+    overflow: hidden;
+  }
+
+  .deck-dialog::backdrop {
+    background: var(--scrim);
+    backdrop-filter: blur(8px);
+  }
+
+  .dialog-shell {
+    display: flex;
+    flex-direction: column;
+    max-height: 88dvh;
+  }
+
+  .dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dialog-meta,
+  .dialog-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .dialog-album-link {
+    font-size: 13px;
+    color: var(--accent);
+  }
+
+  .dialog-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--text);
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  .dialog-media {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: var(--canvas);
+  }
+
+  .dialog-media img {
+    max-width: 100%;
+    max-height: 66dvh;
+    object-fit: contain;
+    border-radius: 10px;
+  }
+
+  .dialog-foot {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+  }
+
+  @media (max-width: 560px) {
+    .deck-stage {
+      height: 196px;
+    }
+    .deck-hint {
+      display: none;
+    }
+  }
+</style>

@@ -1,53 +1,34 @@
 ---
-// ==============================
-// 相册页 album.astro — 从 JSON 数据读取
-// ==============================
-// 数据由 scripts/generate-album-data.mjs 在构建前生成
-// 储存在 src/data/albums.json
-// ==============================
 import Layout from "../layouts/Layout.astro";
 import HeaderBanner from "../components/HeaderBanner.astro";
 import { PAGE_BG_MAP } from "../consts";
 import albums from "../data/albums.json";
+
+const totalPhotos = albums.reduce((sum, a) => sum + a.count, 0);
 ---
 
-<Layout
-  title="相册"
-  description="光、城市与到过的地方。"
->
+<Layout title="相册" description="光、城市与到过的地方。" showSidebar={false}>
   <div slot="banner">
     <HeaderBanner
+      subtitle={`PHOTO GALLERY · ${albums.length} ALBUMS · ${totalPhotos} PHOTOS`}
       title="相册"
-      description="明媚媚直到世界和平"
+      description="光、城市与日常瞬间——明媚直到世界和平。"
       bgImage={PAGE_BG_MAP.album}
     />
   </div>
 
-  <!-- 专辑网格 -->
-  <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+  <div class="album-grid">
     {albums.map((album) => (
-      <a
-        href={`/album/${album.slug}`}
-        class="card overflow-hidden group block no-underline"
-      >
-        <!-- 封面 -->
-        <div class="h-48 overflow-hidden bg-gray-100 dark:bg-gray-800">
-          <img
-            src={album.cover}
-            alt={album.name}
-            class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-500"
-            loading="lazy"
-          />
+      <a href={`/album/${encodeURIComponent(album.slug)}/`} class="album-card">
+        <div class="album-cover">
+          <img src={album.cover} alt={album.name} loading="eager" decoding="async" />
+          <span class="album-badge mono-meta">{album.count} 张</span>
         </div>
-        <div class="p-4">
-          <h2 class="font-semibold text-gray-900 dark:text-gray-100 mb-1
-                     group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
-            {album.name}
-          </h2>
-          <div class="flex items-center gap-3 text-xs text-gray-400 dark:text-gray-500">
-            <span>{album.count} 张</span>
-            <span>·</span>
+        <div class="album-info">
+          <h2>{album.name}</h2>
+          <div class="album-meta mono-meta">
             <time datetime={album.date}>{album.date}</time>
+            <span>进入专辑 ↗</span>
           </div>
         </div>
       </a>
@@ -55,9 +36,100 @@ import albums from "../data/albums.json";
   </div>
 
   {albums.length === 0 && (
-    <div class="card p-12 text-center text-gray-400 dark:text-gray-500">
-      <p class="text-lg mb-2">暂无相册</p>
-      <p class="text-sm">请将图片放入 public/images/album/&lt;专辑名&gt;/ 目录下</p>
+    <div class="album-empty">
+      <p>暂无相册</p>
+      <span class="mono-meta">请将图片放入 public/images/album/&lt;专辑名&gt;/ 目录下</span>
     </div>
   )}
 </Layout>
+
+<style>
+  .album-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 20px;
+    padding-bottom: 32px;
+  }
+
+  .album-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+    color: var(--text);
+    transition: border-color var(--motion-fast) var(--ease), transform var(--motion-base) var(--ease-spring);
+  }
+
+  .album-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+
+  .album-cover {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: var(--surface-muted);
+  }
+
+  .album-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 22%;
+    display: block;
+    transition: transform 420ms var(--ease-spring);
+  }
+
+  .album-card:hover .album-cover img {
+    transform: scale(1.04);
+  }
+
+  .album-badge {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    background: rgba(12, 16, 20, 0.72);
+    backdrop-filter: blur(8px);
+    color: #f2f0ea;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .album-info {
+    padding: 16px 18px;
+    display: grid;
+    gap: 8px;
+  }
+
+  .album-info h2 {
+    font-size: 18px;
+    font-weight: 680;
+    margin: 0;
+    color: var(--text);
+  }
+
+  .album-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .album-card:hover .album-meta span {
+    color: var(--accent);
+  }
+
+  .album-empty {
+    padding: 48px 24px;
+    border-radius: var(--radius-card);
+    border: 1px dashed var(--border-strong);
+    text-align: center;
+    color: var(--text-muted);
+    display: grid;
+    gap: 8px;
+  }
+</style>

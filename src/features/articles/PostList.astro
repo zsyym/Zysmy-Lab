@@ -1,9 +1,222 @@
 ---
-import {postPath,readingMinutes,type Post} from "../../utils/posts";
-interface Props {posts:Post[]}
-const {posts} = Astro.props;
+import { postPath, readingMinutes, type Post } from "../../utils/posts";
+
+interface Props {
+  posts: Post[];
+  grouped?: boolean;
+  compact?: boolean;
+}
+
+const { posts, grouped = false, compact = false } = Astro.props;
+
+const byYear = grouped
+  ? [...new Set(posts.map((p) => p.data.publishedDate.getUTCFullYear()))].map(
+      (year) => ({
+        year,
+        items: posts.filter(
+          (p) => p.data.publishedDate.getUTCFullYear() === year,
+        ),
+      }),
+    )
+  : [{ year: null as number | null, items: posts }];
 ---
-<ul class="post-list">{posts.map(p => <li><a href={postPath(p)}><time>{p.data.publishedDate.toISOString().slice(0,10)}</time><strong>{p.data.title}</strong><small>{readingMinutes(p)} 分钟</small></a></li>)}</ul>
+
+{posts.length === 0 ? (
+  <div class="empty-posts">
+    <p>当前筛选条件下没有文章。</p>
+    <a href="/categories/all/" class="subnav-chip">查看全部文章</a>
+  </div>
+) : (
+  <div class:list={["timeline-wrap", compact && "timeline-wrap--compact"]}>
+    {byYear.map((group) => (
+      <section class="year-group">
+        {group.year !== null && (
+          <header class="year-head">
+            <h2 class="year-label">{group.year}</h2>
+            <span class="year-count mono-meta">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>{group.items.length} 篇文章</span>
+            </span>
+          </header>
+        )}
+
+        <ul class="post-timeline">
+          {group.items.map((p) => {
+            const iso = p.data.publishedDate.toISOString();
+            const dateText = group.year !== null ? iso.slice(5, 10) : iso.slice(0, 10);
+            return (
+              <li class="tl-item">
+                <a class="tl-link" href={postPath(p)}>
+                  <span class="tl-dot" aria-hidden="true"></span>
+                  <div class="tl-main">
+                    <div class="tl-meta-row">
+                      <time class="mono-meta" datetime={iso.slice(0, 10)}>{dateText}</time>
+                      <span class="tl-read mono-meta">{readingMinutes(p)} 分钟</span>
+                    </div>
+                    <div class="tl-title-row">
+                      <strong class="tl-title">{p.data.title}</strong>
+                      {!compact && p.data.tags.length > 0 && (
+                        <span class="tl-tags">
+                          {p.data.tags.slice(0, 3).map((tag) => (
+                            <span class="tl-tag">#{tag}</span>
+                          ))}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ))}
+  </div>
+)}
+
 <style>
-li {border-top:1px solid var(--border)} a {display:flex;align-items:baseline;flex-wrap:wrap;gap:10px 20px;padding:18px 0;color:var(--text)} a:hover strong {color:var(--accent)} time,small {color:var(--text-muted);font-size:13px;font-variant-numeric:tabular-nums} small {margin-left:auto}
+  .empty-posts {
+    padding: 36px 24px;
+    border-radius: var(--radius-card);
+    border: 1px dashed var(--border-strong);
+    text-align: center;
+    color: var(--text-muted);
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+  }
+
+  .timeline-wrap {
+    display: grid;
+    gap: 34px;
+  }
+
+  .year-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .year-label {
+    font-size: clamp(22px, 2.5vw, 28px);
+    font-weight: 740;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    margin: 0;
+  }
+
+  .year-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .post-timeline {
+    position: relative;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .post-timeline::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 12px;
+    bottom: 12px;
+    width: 1px;
+    background: var(--border);
+  }
+
+  .tl-item {
+    position: relative;
+  }
+
+  .tl-link {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 13px 12px 13px 0;
+    border-radius: var(--radius-control);
+    color: var(--text);
+    transition: background-color var(--motion-fast) var(--ease);
+  }
+
+  .tl-dot {
+    position: relative;
+    z-index: 1;
+    width: 11px;
+    height: 11px;
+    margin-top: 5px;
+    border-radius: 999px;
+    background: var(--canvas);
+    border: 2px solid var(--border-strong);
+    flex-shrink: 0;
+    transition: border-color var(--motion-fast) var(--ease), background-color var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
+  }
+
+  .tl-main {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+  }
+
+  .tl-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .tl-title-row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .tl-title {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--text);
+    transition: color var(--motion-fast) var(--ease);
+  }
+
+  .timeline-wrap--compact .tl-title {
+    font-size: 15px;
+  }
+
+  .tl-tags {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .tl-tag {
+    font-family: var(--font-code);
+    font-size: 11.5px;
+    color: var(--text-muted);
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    padding: 1px 7px;
+    border-radius: var(--radius-pill);
+  }
+
+  .tl-link:hover .tl-dot {
+    border-color: var(--accent);
+    background: var(--accent);
+    transform: scale(1.15);
+  }
+
+  .tl-link:hover .tl-title {
+    color: var(--accent);
+  }
+
+  .tl-read {
+    flex-shrink: 0;
+  }
 </style>

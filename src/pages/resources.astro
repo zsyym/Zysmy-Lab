@@ -1,17 +1,54 @@
 ---
-import {getAllPosts,postPath} from "../utils/posts";
-// ==============================
-// 资源页 resources.astro — iOS 开发者资源合集
-// ==============================
+import { getAllPosts, postPath } from "../utils/posts";
 import Layout from "../layouts/Layout.astro";
 import HeaderBanner from "../components/HeaderBanner.astro";
 import { PAGE_BG_MAP } from "../consts";
 
 const resources = [
   {
-    category: "译文合集",
-    subtitle: "Mike Ash Friday Q&A 中文译文",
-    icon: "📖",
+    category: "Runtime 系列",
+    subtitle: "本站底层原理深度拆解",
+    code: "01",
+    items: (await getAllPosts())
+      .filter((post) => post.data.tags.includes("Runtime"))
+      .map((post) => ({
+        name: post.data.title,
+        date: post.data.publishedDate.toISOString().slice(0, 10),
+        url: postPath(post),
+        desc: post.data.description,
+      })),
+  },
+  {
+    category: "开发工具",
+    subtitle: "分析底层与提升效率的常用工具",
+    code: "02",
+    items: [
+      {
+        name: "Xcode",
+        url: "https://developer.apple.com/xcode/",
+        desc: "Apple 官方 IDE",
+      },
+      {
+        name: "Hopper Disassembler",
+        url: "https://www.hopperapp.com",
+        desc: "ARM64 反汇编工具，分析 Runtime 的利器",
+      },
+      {
+        name: "Instruments",
+        url: "https://developer.apple.com/instruments/",
+        desc: "性能分析与内存泄漏检测",
+      },
+      {
+        name: "Chisel",
+        url: "https://github.com/facebook/chisel",
+        desc: "Facebook 出品的 LLDB 命令集合",
+      },
+    ],
+  },
+  {
+    category: "译文清单",
+    subtitle: "Mike Ash Friday Q&A 中文译文（链接待补齐）",
+    code: "03",
     items: [
       {
         name: "Objective-C 运行时简介",
@@ -58,49 +95,9 @@ const resources = [
     ],
   },
   {
-    category: "Runtime 系列",
-    subtitle: "底层原理深度拆解",
-    icon: "🔧",
-    items: (await getAllPosts())
-      .filter(post => post.data.tags.includes("Runtime"))
-      .map(post => ({
-        name: post.data.title,
-        date: post.data.publishedDate.toISOString().slice(0,10),
-        url: postPath(post),
-        desc: post.data.description,
-      })),
-  },
-  {
-    category: "开发工具",
-    subtitle: "提升效率的利器",
-    icon: "🛠️",
-    items: [
-      {
-        name: "Xcode",
-        url: "https://developer.apple.com/xcode/",
-        desc: "Apple 官方 IDE",
-      },
-      {
-        name: "Hopper Disassembler",
-        url: "https://www.hopperapp.com",
-        desc: "ARM64 反汇编工具，分析 Runtime 的利器",
-      },
-      {
-        name: "Instruments",
-        url: "https://developer.apple.com/instruments/",
-        desc: "性能分析与内存泄漏检测",
-      },
-      {
-        name: "Chisel",
-        url: "https://github.com/facebook/chisel",
-        desc: "Facebook 出品的 LLDB 命令集合",
-      },
-    ],
-  },
-  {
-    category: "推荐阅读",
-    subtitle: "值得反复翻阅的技术书籍",
-    icon: "📚",
+    category: "推荐书单",
+    subtitle: "值得反复翻阅的底层技术书籍",
+    code: "04",
     items: [
       {
         name: "Effective Objective-C 2.0",
@@ -124,65 +121,143 @@ const resources = [
 
 <Layout
   title="资源"
-  description="iOS 开发者资源合集 — Mike Ash 译文、Runtime 系列、工具推荐与阅读书单。"
+  description="iOS 开发者资源合集 — Runtime 系列、工具推荐、Mike Ash 译文清单与阅读书单。"
+  showSidebar={false}
 >
   <div slot="banner">
     <HeaderBanner
-      title="资源"
-      description="iOS 底层技术资源合集 — Mike Ash Friday Q&A 中文译文、Runtime 深度系列，以及开发工具与阅读书单。"
+      subtitle="CURATED RESOURCES"
+      title="开发资源"
+      description="iOS 底层技术资料索引——Runtime 系列、分析工具、经典译文清单与推荐书单。"
       bgImage={PAGE_BG_MAP.resources}
     />
   </div>
 
-  <p class="text-gray-500 dark:text-gray-400 mb-10">
-    iOS 底层技术资源合集 — Mike Ash Friday Q&A 中文译文、Runtime 深度系列，以及开发工具与阅读书单。
-  </p>
-
-  <div class="space-y-10">
-    {
-      resources.map((group) => (
-        <section>
-          <div class="flex items-center gap-2 mb-5">
-            <span class="text-2xl">{group.icon}</span>
-            <div>
-              <h2 class="text-xl font-semibold text-gray-900 dark:text-gray-100">
-                {group.category}
-              </h2>
-              <p class="text-xs text-gray-400 dark:text-gray-500">
-                {group.subtitle}
-              </p>
-            </div>
+  <div class="res-groups">
+    {resources.map((group) => (
+      <section class="res-group">
+        <header class="res-group-head">
+          <span class="mono-meta">{group.code}</span>
+          <div>
+            <h2>{group.category}</h2>
+            <p>{group.subtitle}</p>
           </div>
-          <div class="grid gap-3 sm:grid-cols-2">
-            {group.items.map((item) => (
-              <a
-                href={item.url}
-                target={item.url.startsWith("http") ? "_blank" : undefined}
-                rel={item.url.startsWith("http") ? "noopener noreferrer" : undefined}
-                class="card p-4 no-underline group block"
+        </header>
+
+        <div class="res-grid">
+          {group.items.map((item) => {
+            const isPlaceholder = item.url === "#";
+            const Tag = isPlaceholder ? "div" : "a";
+            return (
+              <Tag
+                href={isPlaceholder ? undefined : item.url}
+                target={!isPlaceholder && item.url.startsWith("http") ? "_blank" : undefined}
+                rel={!isPlaceholder && item.url.startsWith("http") ? "noopener noreferrer" : undefined}
+                class:list={["res-card", isPlaceholder && "res-card--pending"]}
               >
-                <div class="flex items-start justify-between gap-2 mb-1">
-                  <h3
-                    class="font-semibold text-gray-900 dark:text-gray-100
-                           group-hover:text-primary-600 dark:group-hover:text-primary-400
-                           transition-colors text-sm"
-                  >
-                    {item.name}
-                  </h3>
-                  {item.date && (
-                    <span class="shrink-0 text-xs text-gray-400 dark:text-gray-500">
-                      {item.date}
-                    </span>
+                <div class="res-card-top">
+                  <h3>{item.name}</h3>
+                  {item.date ? (
+                    <span class="mono-meta">{item.date}</span>
+                  ) : isPlaceholder ? (
+                    <span class="mono-meta">书目</span>
+                  ) : (
+                    <span class="mono-meta">↗</span>
                   )}
                 </div>
-                <p class="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
-                  {item.desc}
-                </p>
-              </a>
-            ))}
-          </div>
-        </section>
-      ))
-    }
+                <p>{item.desc}</p>
+              </Tag>
+            );
+          })}
+        </div>
+      </section>
+    ))}
   </div>
 </Layout>
+
+<style>
+  .res-groups {
+    display: grid;
+    gap: 36px;
+    padding-bottom: 32px;
+  }
+
+  .res-group-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .res-group-head h2 {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0;
+  }
+
+  .res-group-head p {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .res-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .res-card {
+    display: grid;
+    gap: 6px;
+    padding: 16px 18px;
+    border-radius: var(--radius-media);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    transition: border-color var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
+  }
+
+  a.res-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+  }
+
+  .res-card--pending {
+    opacity: 0.85;
+  }
+
+  .res-card-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .res-card h3 {
+    font-size: 15px;
+    font-weight: 630;
+    color: var(--text);
+    margin: 0;
+  }
+
+  a.res-card:hover h3 {
+    color: var(--accent);
+  }
+
+  .res-card p {
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  @media (max-width: 720px) {
+    .res-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

@@ -1,32 +1,148 @@
 ---
-import type {MarkdownHeading} from "astro";
-interface Props { headings:MarkdownHeading[] }
-const items=Astro.props.headings.filter(h=>h.depth<=3);
----
-{items.length>0 && <details class="toc"><summary>本文目录</summary><nav aria-label="本文目录">{items.map(h=><a style={`padding-inline-start:${(h.depth-1)*.5}rem`} href={`#${h.slug}`}>{h.text}</a>)}</nav></details>}
-<script>
-const toc=document.querySelector<HTMLDetailsElement>(".toc");
-if(toc){
- const desktop=matchMedia("(min-width: 960px)");
- const resize=()=>{toc.open=desktop.matches};
- resize(); desktop.addEventListener("change",resize);
- const links=[...toc.querySelectorAll("a")];
- const items=links.map(a=>document.getElementById(decodeURIComponent(a.hash.slice(1))));
- function update(){
-   let index=0;
-   items.forEach((el,i)=>{if(el && el.getBoundingClientRect().top<=110)index=i});
-   links.forEach((a,i)=>{if(i===index)a.setAttribute("aria-current","location");else a.removeAttribute("aria-current")});
- }
- const observer=new IntersectionObserver(update,{rootMargin:"-72px 0px -60% 0px"});
- items.forEach(el=>el && observer.observe(el));
- toc.addEventListener("click",event=>{if(!desktop.matches && event.target instanceof HTMLAnchorElement)toc.open=false});
+import type { MarkdownHeading } from "astro";
+interface Props {
+  headings: MarkdownHeading[];
 }
+const items = Astro.props.headings.filter((h) => h.depth <= 3);
+---
+
+{items.length > 0 && (
+  <details class="toc">
+    <summary class="toc-summary">
+      <span>目录</span>
+      <span class="mono-meta">{items.length}</span>
+    </summary>
+    <nav class="toc-nav" aria-label="本文目录">
+      {items.map((h) => (
+        <a
+          class="toc-link"
+          style={`padding-inline-start: ${(h.depth - 1) * 0.7 + 0.75}rem`}
+          href={`#${h.slug}`}
+        >
+          {h.text}
+        </a>
+      ))}
+    </nav>
+  </details>
+)}
+
+<script>
+  const toc = document.querySelector<HTMLDetailsElement>(".toc");
+  if (toc) {
+    const desktop = matchMedia("(min-width: 960px)");
+    const resize = () => {
+      toc.open = desktop.matches;
+    };
+    resize();
+    desktop.addEventListener("change", resize);
+
+    const links = [...toc.querySelectorAll<HTMLAnchorElement>(".toc-link")];
+    const headings = links.map((a) =>
+      document.getElementById(decodeURIComponent(a.hash.slice(1))),
+    );
+
+    function update() {
+      let index = 0;
+      headings.forEach((el, i) => {
+        if (el && el.getBoundingClientRect().top <= 160) index = i;
+      });
+      links.forEach((a, i) => {
+        if (i === index) a.setAttribute("aria-current", "location");
+        else a.removeAttribute("aria-current");
+      });
+    }
+
+    let rafId = 0;
+    const scheduleUpdate = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        update();
+      });
+    };
+
+    const observer = new IntersectionObserver(scheduleUpdate, {
+      rootMargin: "-84px 0px -65% 0px",
+    });
+    headings.forEach((el) => el && observer.observe(el));
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    update();
+
+    toc.addEventListener("click", (event) => {
+      if (!desktop.matches && event.target instanceof HTMLAnchorElement) {
+        toc.open = false;
+      }
+    });
+  }
 </script>
+
 <style>
-.toc {padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface);align-self:start}
-summary {cursor:pointer;font-weight:650}
-nav {margin-top:12px;max-height:55vh;overflow:auto}
-a {display:block;padding-block:5px;font-size:14px;color:var(--text-muted);overflow-wrap:anywhere}
-a[aria-current] {color:var(--accent);font-weight:650}
-@media(min-width:960px){.toc {grid-column:2;grid-row:1;position:sticky;top:84px}}
+  .toc {
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    align-self: start;
+  }
+
+  .toc-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 650;
+    color: var(--text);
+    list-style: none;
+  }
+  .toc-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .toc-nav {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    max-height: 62vh;
+    overflow: auto;
+    display: grid;
+    gap: 2px;
+  }
+
+  .toc-link {
+    display: block;
+    padding-block: 5px;
+    padding-right: 8px;
+    border-left: 2px solid transparent;
+    border-radius: 0 7px 7px 0;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+    transition: color var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease), background-color var(--motion-fast) var(--ease);
+  }
+
+  .toc-link:hover {
+    color: var(--text);
+    background: var(--surface-muted);
+  }
+
+  .toc-link[aria-current="location"] {
+    color: var(--accent);
+    border-left-color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+
+  @media (min-width: 960px) {
+    .toc {
+      grid-column: 2;
+      grid-row: 1;
+      position: sticky;
+      top: 84px;
+      background: transparent;
+      border: 0;
+      padding: 4px 0;
+    }
+  }
 </style>
