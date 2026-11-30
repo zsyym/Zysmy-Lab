@@ -21,9 +21,9 @@ Phase 2 首页（`ba18cb0`）与 Phase 3 文章系统（`8efb383`）已完成开
 | ISSUE-002 | Deferred | Giscus 讨论查询曾返回 HTTP 404。检查配置、GitHub Discussions、仓库和分类、App 授权，再验证加载和发布。 |
 | ISSUE-003 | Deferred | 搜索跳转后立即操作文章实验偶发无响应，加载完成后正常。排查 hydration、监听器绑定、初始化和路由生命周期，设计加载态并添加回归测试。 |
 
-**Phase 5 · 开发及本地验证完成，待站主验收。** /lab/ 已提供 ARC、消息发送、GCD、RunLoop 和 Block 五个独立实验。20 项状态测试通过。浏览器在 390、768、1440px 的深浅主题核对详情页，并验证 11 条操作路径、重置、时间线、筛选和原首页及文章实验。远程交付以本提交对应的 Cloudflare Pages Preview 运行为准。
+**Phase 5 · Archived / Cancelled（独立技术实验室已取消主线开发并归档）。** 站主已明确站点转向沉浸式摄影与个人编辑空间，不再将独立 Interactive iOS Lab 作为网站主导航或核心品牌功能。原有实验状态机与视图代码完整归档保留于 `src/features/lab/`，20 项状态测试继续保留于 `tests/lab.test.mjs`；`/lab/` 与 `/lab/[slug]/` 保留兼容归档提示页（`noindex`），《手动内存管理》文内嵌入式实验继续保留不破坏阅读体验。
 
-**Visual Redesign — Reference-driven UI/UX Refactoring · 已完成开发、两轮浏览器多视口验收与构建，待站主预览验收。** 参考 `https://www.tommywutong.cn/` 重构全站视觉体系（`docs/VISUAL_REDESIGN_PLAN.md`、`docs/DESIGN_SYSTEM.md`），升级深石板/暖纸双主题、滚动胶囊导航栏、有机波浪页脚、首页 8 列非对称 Bento（含 ARC 交互实验、翻转聚焦卡、App 图标坞、知识库/最新笔记长栏、相册叠放切片与灯箱、摄影手记卡），以及文章时间轴、阅读页代码框/目录、iOS 实验室工作台与相册/关于/留言/资源子页。Phase 4（Deferred）与 ISSUE-001/002/003 均保持原状态未变更。
+**Immersive Six-Page Visual Redesign · 开发完成，待站主预览验收。** 以 `https://www.tommywutong.cn/` 为主要参考，彻底重构为六个一级页面（首页、文章、作品、随笔、相册、友链），每个一级页面配备独立 `100svh` 实拍摄影首屏、滚动渐变透明顶栏、开放式编辑排版与瀑布流摄影相册。Phase 4（Deferred）及 ISSUE-001/002/003 均保持原记录未变更。
 
 ## 技术方案与依赖
 

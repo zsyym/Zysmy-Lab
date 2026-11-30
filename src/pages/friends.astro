@@ -1,0 +1,267 @@
+---
+import Layout from "../layouts/Layout.astro";
+import ImmersiveHero from "../components/ImmersiveHero.astro";
+import { HERO_ASSETS } from "../data/heroes";
+import { SITE, SOCIALS } from "../consts";
+import { profile } from "../data/profile";
+
+const siteSnippet = `{
+  "name": "${SITE.title}",
+  "url": "https://zysmy-lab.pages.dev",
+  "description": "${SITE.description}"
+}`;
+---
+
+<Layout
+  title="友链"
+  description="独立创作者、技术博客与志同道合的朋友们。"
+  fullBleed={true}
+  hasImmersiveHero={true}
+>
+  <ImmersiveHero
+    asset={HERO_ASSETS.friends}
+    eyebrow="FRIENDS · CONNECTIONS"
+    title="友链"
+    subtitle="海内存知己，天涯若比邻。在这里收集认真写作、独立思考的个人站点。"
+    align="bottom-left"
+    targetId="page-content"
+  />
+
+  <div id="page-content" class="shell friends-body">
+    <div class="friends-layout">
+      <div class="friends-main">
+        <section class="friends-section">
+          <header class="section-bar">
+            <div>
+              <p class="eyebrow">01 / DIRECTORY</p>
+              <h2>朋友们</h2>
+            </div>
+            <span class="mono-meta">虚位以待</span>
+          </header>
+
+          <div class="friends-empty">
+            <p>
+              友链席位刚刚启程，期待与更多认真写作、独立思考的创作者相遇。
+              如果你也在用心经营自己的独立博客、个人空间或技术记录，非常欢迎交换友链。
+            </p>
+          </div>
+        </section>
+
+        <section class="friends-section">
+          <header class="section-bar">
+            <div>
+              <p class="eyebrow">02 / EXCHANGE</p>
+              <h2>申请与交换说明</h2>
+            </div>
+            <button type="button" id="copy-site-info" class="subnav-chip">
+              复制本站信息
+            </button>
+          </header>
+
+          <p class="apply-copy">
+            欢迎在 <a href="/wall/">留言墙</a> 留下你的站点名称、地址、一句话简介与头像链接，或直接发送邮件至
+            <a href="mailto:1849441742@qq.com">1849441742@qq.com</a>。
+          </p>
+
+          <pre class="site-snippet"><code id="site-snippet-code">{siteSnippet}</code></pre>
+        </section>
+      </div>
+
+      <aside class="friends-rail">
+        <section class="rail-card">
+          <span class="eyebrow">HOST</span>
+          <h3>{profile.name}</h3>
+          <p>{profile.introduction}</p>
+          <div class="rail-social">
+            {SOCIALS.map((s) => (
+              <a
+                href={s.url}
+                target={s.url.startsWith("http") ? "_blank" : undefined}
+                rel={s.url.startsWith("http") ? "noopener noreferrer" : undefined}
+              >
+                {s.name} ↗
+              </a>
+            ))}
+          </div>
+        </section>
+
+        <a href="/wall/" class="wall-invite">
+          <div
+            class="wall-invite-bg"
+            style={`background-image: url('${HERO_ASSETS.wall.src}');`}
+            aria-hidden="true"
+          ></div>
+          <div class="wall-invite-scrim" aria-hidden="true"></div>
+          <div class="wall-invite-body">
+            <span class="eyebrow">GUESTBOOK</span>
+            <strong>去留言墙聊聊</strong>
+            <p>留下近况、友链申请或打个招呼 →</p>
+          </div>
+        </a>
+      </aside>
+    </div>
+  </div>
+</Layout>
+
+<script>
+  const btn = document.getElementById("copy-site-info");
+  const code = document.getElementById("site-snippet-code");
+  btn?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(code?.textContent || "");
+      btn.textContent = "已复制";
+      setTimeout(() => {
+        btn.textContent = "复制本站信息";
+      }, 1800);
+    } catch {
+      btn.textContent = "请手动复制";
+    }
+  });
+</script>
+
+<style>
+  .friends-body {
+    padding-top: clamp(48px, 7vw, 80px);
+    padding-bottom: 40px;
+  }
+
+  .friends-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+    gap: 48px;
+    align-items: start;
+  }
+
+  .friends-main {
+    display: grid;
+    gap: 48px;
+  }
+
+  .friends-empty p,
+  .apply-copy {
+    font-size: 15.5px;
+    line-height: 1.85;
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  .apply-copy {
+    margin-bottom: 18px;
+  }
+
+  .site-snippet {
+    padding: 16px 18px;
+    overflow-x: auto;
+    color: #e6edf3;
+    margin: 0;
+  }
+
+  .friends-rail {
+    position: sticky;
+    top: 84px;
+    display: grid;
+    gap: 28px;
+    padding-left: 28px;
+    border-left: 1px solid var(--border);
+  }
+
+  .rail-card {
+    padding: 0;
+    border-radius: 0;
+    border: 0;
+    background: transparent;
+    display: grid;
+    gap: 10px;
+  }
+
+  .rail-card h3 {
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0;
+  }
+
+  .rail-card p {
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  .rail-social {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 13.5px;
+    padding-top: 6px;
+  }
+
+  .wall-invite {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--border);
+    min-height: 176px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    color: #f6f4ef;
+  }
+
+  .wall-invite-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    transition: transform 480ms var(--ease);
+  }
+
+  .wall-invite:hover .wall-invite-bg {
+    transform: scale(1.04);
+  }
+
+  .wall-invite-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(10, 14, 19, 0.36) 0%, rgba(10, 14, 19, 0.88) 100%);
+  }
+
+  .wall-invite-body {
+    position: relative;
+    z-index: 1;
+    padding: 20px;
+    display: grid;
+    gap: 6px;
+  }
+
+  .wall-invite-body .eyebrow {
+    color: rgba(235, 240, 245, 0.72);
+  }
+
+  .wall-invite-body strong {
+    font-size: 18px;
+    font-weight: 680;
+    color: #ffffff;
+  }
+
+  .wall-invite-body p {
+    font-size: 13.5px;
+    color: rgba(235, 240, 245, 0.8);
+    margin: 0;
+  }
+
+  @media (max-width: 900px) {
+    .friends-layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 36px;
+    }
+
+    .friends-rail {
+      position: static;
+      padding-left: 0;
+      border-left: 0;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+    }
+  }
+</style>

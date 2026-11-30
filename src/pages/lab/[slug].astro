@@ -1,9 +1,7 @@
 ---
 import Layout from "../../layouts/Layout.astro";
-import Playground from "../../features/lab/Playground.astro";
 import { catalog } from "../../features/lab/catalog.mjs";
 import { chronologicalPosts, postPath } from "../../utils/posts";
-import "../../styles/lab.css";
 
 export function getStaticPaths() {
   return catalog.map((item) => ({
@@ -18,63 +16,74 @@ const posts = (await chronologicalPosts())
   .slice(0, 3);
 ---
 
-<Layout title={item.title} description={item.intro} showSidebar={false}>
-  <div class="lab-page">
-    <a href="/lab/" class="lab-back">← 所有交互实验</a>
-
-    <header class="lab-intro">
-      <p class="eyebrow">{item.category} · {item.level} · 预计 {item.minutes} 分钟</p>
-      <h1>{item.title}</h1>
-      <p>{item.intro}</p>
-    </header>
-
-    <div class="lab-brief-grid">
-      <div class="lab-brief-item">
-        <span>LEARNING GOAL · 学习目标</span>
-        <p>{item.goal}</p>
-      </div>
-      <div class="lab-brief-item">
-        <span>PREREQUISITE · 前置知识</span>
-        <p>{item.prerequisite}</p>
-      </div>
-      <div class="lab-brief-item">
-        <span>CORE CONCEPTS · 核心概念</span>
-        <p>{item.keywords.join(" / ")}</p>
-      </div>
-    </div>
-
-    <p class="lab-scope">
-      <strong>教学模型说明</strong>
-      {item.scope}
+<Layout
+  title={`${item.title}（已归档）`}
+  description="该独立实验页面已随 Interactive iOS Lab 归档。"
+  noindex={true}
+>
+  <div class="archive-notice">
+    <p class="eyebrow">ARCHIVED EXPERIMENT · {item.category}</p>
+    <h1>{item.title}</h1>
+    <p>
+      该独立交互实验页面已随 Phase 5 独立实验室归档停更。原有状态机代码与单元测试仍在仓库中完整保留，您可以通过下方关联文章继续阅读相关技术原理。
     </p>
 
-    <Playground slug={item.slug} />
-
-    <div class="lab-notes">
-      <section class="lab-note-card">
-        <h2>技术笔记</h2>
-        {item.notes.map((note, i) => (
-          <p>
-            <strong>{["原理", "开发场景", "常见问题"][i]}</strong>
-            {note}
-          </p>
-        ))}
-        <a href={item.source} target="_blank" rel="noopener noreferrer" class="lab-enter">
-          阅读官方文档参考 ↗
-        </a>
-      </section>
-
-      <section class="lab-note-card">
-        <h2>相关文章</h2>
-        <div class="lab-related-list">
+    {posts.length > 0 && (
+      <section class="archive-related">
+        <span class="eyebrow">相关技术文章</span>
+        <ul>
           {posts.map((p) => (
-            <a href={postPath(p)}>
-              <span>{p.data.title}</span>
-              <span aria-hidden="true">→</span>
-            </a>
+            <li>
+              <a href={postPath(p)}>{p.data.title} →</a>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
+    )}
+
+    <div class="archive-links">
+      <a href="/categories/all/" class="subnav-chip">浏览全部文章 →</a>
+      <a href="/" class="subnav-chip">返回首页</a>
     </div>
   </div>
 </Layout>
+
+<style>
+  .archive-notice {
+    max-width: 680px;
+    margin: 56px auto 48px;
+    display: grid;
+    gap: 18px;
+  }
+  .archive-notice h1 {
+    font-size: clamp(26px, 3.5vw, 38px);
+    font-weight: 720;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    margin: 0;
+  }
+  .archive-notice p {
+    font-size: 15.5px;
+    line-height: 1.8;
+    color: var(--text-secondary);
+    margin: 0;
+  }
+  .archive-related {
+    padding: 18px 0;
+    border-block: 1px solid var(--border);
+    display: grid;
+    gap: 10px;
+  }
+  .archive-related ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+  .archive-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+</style>

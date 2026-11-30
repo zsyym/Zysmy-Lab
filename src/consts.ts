@@ -67,14 +67,15 @@ export const SOCIALS = [
 ];
 
 // ─────────────────────────────────────────────
-// 导航菜单
+// 导航菜单（固定六个一级页面）
 // ─────────────────────────────────────────────
 export const NAV_ITEMS = [
   { label: "首页", href: "/" },
   { label: "文章", href: "/categories/all" },
-  { label: "实验室", href: "/lab" },
+  { label: "作品", href: "/apps" },
+  { label: "随笔", href: "/thoughts" },
   { label: "相册", href: "/album" },
-  { label: "留言", href: "/wall" },
+  { label: "友链", href: "/friends" },
 ];
 
 // ─────────────────────────────────────────────

@@ -1,54 +1,48 @@
 :root {
-  /* Light Theme — Warm Editorial Paper & Cool Slate */
-  --canvas: #f5f6f4;
-  --canvas-elevated: #eceee9;
+  /* Light Theme — Warm Paper Gallery */
+  --canvas: #f6f5f2;
+  --canvas-elevated: #eeece6;
   --surface: #ffffff;
-  --surface-raised: #f8fafc;
-  --surface-muted: #edf0f3;
-  --surface-hover: #e5eaef;
-  --surface-tint: linear-gradient(145deg, #eef4f8 0%, #f9fbfc 100%);
-  --surface-focus: linear-gradient(145deg, #eaf1f7 0%, #f5f7fa 100%);
+  --surface-raised: #faf9f6;
+  --surface-muted: #eeede8;
+  --surface-hover: #e6e4de;
+  --surface-tint: #f1f4f6;
 
-  --text: #161c22;
-  --text-secondary: #3b4652;
-  --text-muted: #63707d;
+  --text: #171a1f;
+  --text-secondary: #3c434d;
+  --text-muted: #6c7580;
 
-  --border: rgba(18, 28, 38, 0.09);
-  --border-strong: rgba(18, 28, 38, 0.17);
-  --control-border: rgba(18, 28, 38, 0.24);
+  --border: rgba(20, 25, 32, 0.09);
+  --border-strong: rgba(20, 25, 32, 0.17);
+  --control-border: rgba(20, 25, 32, 0.24);
 
-  --accent: #285b7a;
-  --accent-strong: #1d4660;
-  --accent-soft: rgba(40, 91, 122, 0.1);
-  --action: #1b2836;
-  --action-hover: #283a4d;
+  --accent: #2b5b78;
+  --accent-strong: #1e455c;
+  --accent-soft: rgba(43, 91, 120, 0.09);
+  --action: #1a242f;
+  --action-hover: #283747;
   --on-action: #f8fafc;
 
   --status-live: #16a34a;
   --success: #157347;
   --warning: #9a5b08;
   --danger: #b42332;
-  --focus: #285b7a;
-  --scrim: rgba(12, 18, 26, 0.68);
+  --focus: #2b5b78;
+  --scrim: rgba(9, 12, 16, 0.8);
 
-  --header-bg: rgba(245, 246, 244, 0.82);
-  --header-capsule-bg: rgba(255, 255, 255, 0.92);
-  --footer-bg: #e7edf2;
-  --footer-wave: #e7edf2;
-  --footer-wave-back: rgba(188, 204, 218, 0.52);
+  --header-body-bg: rgba(246, 245, 242, 0.9);
+  --footer-bg: #e9ecee;
+  --footer-wave: #e9ecee;
+  --footer-wave-back: rgba(196, 206, 214, 0.5);
 
-  --code-bg: #151b23;
-  --code-border: rgba(18, 28, 38, 0.12);
-  --inline-code-bg: rgba(27, 40, 54, 0.06);
-  --inline-code-text: #1e4b68;
+  --code-bg: #141920;
+  --code-border: rgba(20, 25, 32, 0.12);
+  --inline-code-bg: rgba(23, 26, 31, 0.06);
+  --inline-code-text: #1f4c68;
 
-  --star-opacity: 0;
-  --hero-scrim-top: rgba(245, 246, 244, 0.62);
-  --hero-scrim-bottom: #f5f6f4;
-
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.03);
-  --shadow-raised: 0 12px 32px rgba(15, 23, 42, 0.1);
-  --shadow-overlay: 0 24px 64px rgba(15, 23, 42, 0.22);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-raised: 0 10px 28px rgba(15, 23, 42, 0.09);
+  --shadow-overlay: 0 24px 64px rgba(15, 23, 42, 0.24);
 
   color-scheme: light;
 
@@ -56,77 +50,68 @@
   --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --font-code: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
 
-  /* Geometry & Layout */
-  --radius-xs: 6px;
-  --radius-control: 10px;
-  --radius-media: 12px;
-  --radius-card: 16px;
+  /* Geometry */
+  --radius-xs: 5px;
+  --radius-control: 8px;
+  --radius-media: 8px;
+  --radius-card: 12px;
   --radius-pill: 999px;
 
-  --space-inline: 12px;
-  --gutter: clamp(16px, 3vw, 32px);
-  --page-width: 1100px;
-  --header-height: 56px;
+  --gutter: clamp(18px, 4vw, 40px);
+  --page-width: 1120px;
+  --header-height: 60px;
 
   /* Motion */
-  --motion-fast: 140ms;
-  --motion-control: 140ms;
-  --motion-base: 200ms;
+  --motion-fast: 150ms;
+  --motion-base: 240ms;
   --motion-shell: 280ms;
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root.dark {
-  /* Dark Theme — Nocturnal Obsidian Slate (Reference-aligned) */
-  --canvas: #0c1014;
-  --canvas-elevated: #11171e;
-  --surface: #141a21;
-  --surface-raised: #19222c;
-  --surface-muted: #1e2732;
-  --surface-hover: #25313f;
-  --surface-tint: linear-gradient(145deg, #172330 0%, #111922 100%);
-  --surface-focus: linear-gradient(145deg, #1a2838 0%, #131c26 100%);
+  /* Dark Theme — Nocturnal Editorial Canvas */
+  --canvas: #0b0e12;
+  --canvas-elevated: #10151b;
+  --surface: #12171d;
+  --surface-raised: #171e26;
+  --surface-muted: #1b232c;
+  --surface-hover: #222c37;
+  --surface-tint: #141d26;
 
-  --text: #f2f0ea;
-  --text-secondary: #c6d0da;
-  --text-muted: #8d9ba8;
+  --text: #f2efe9;
+  --text-secondary: #c5ccd4;
+  --text-muted: #86929e;
 
-  --border: rgba(232, 238, 243, 0.08);
-  --border-strong: rgba(232, 238, 243, 0.16);
-  --control-border: rgba(232, 238, 243, 0.22);
+  --border: rgba(235, 240, 245, 0.08);
+  --border-strong: rgba(235, 240, 245, 0.16);
+  --control-border: rgba(235, 240, 245, 0.22);
 
-  --accent: #8fb8d0;
-  --accent-strong: #b3d3e6;
-  --accent-soft: rgba(143, 184, 208, 0.14);
-  --action: #94bdd4;
-  --action-hover: #a9cde1;
-  --on-action: #0b1219;
+  --accent: #8fb8cf;
+  --accent-strong: #b4d4e6;
+  --accent-soft: rgba(143, 184, 208, 0.13);
+  --action: #e8eef3;
+  --action-hover: #ffffff;
+  --on-action: #0b0e12;
 
   --status-live: #4ade80;
   --success: #6ee7b7;
   --warning: #fbbf24;
   --danger: #fda4af;
   --focus: #9fc5dc;
-  --scrim: rgba(6, 9, 13, 0.8);
+  --scrim: rgba(6, 8, 12, 0.86);
 
-  --header-bg: rgba(12, 16, 20, 0.76);
-  --header-capsule-bg: rgba(18, 24, 31, 0.88);
-  --footer-bg: #13202c;
-  --footer-wave: #13202c;
-  --footer-wave-back: rgba(29, 49, 67, 0.56);
+  --header-body-bg: rgba(11, 14, 18, 0.86);
+  --footer-bg: #111d28;
+  --footer-wave: #111d28;
+  --footer-wave-back: rgba(27, 45, 62, 0.55);
 
-  --code-bg: #11161d;
-  --code-border: rgba(232, 238, 243, 0.1);
+  --code-bg: #10151b;
+  --code-border: rgba(235, 240, 245, 0.1);
   --inline-code-bg: rgba(143, 184, 208, 0.12);
-  --inline-code-text: #b3d3e6;
+  --inline-code-text: #b4d4e6;
 
-  --star-opacity: 1;
-  --hero-scrim-top: rgba(12, 16, 20, 0.52);
-  --hero-scrim-bottom: #0c1014;
-
-  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.28);
-  --shadow-raised: 0 16px 40px rgba(0, 0, 0, 0.45);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.025) inset;
+  --shadow-raised: 0 16px 40px rgba(0, 0, 0, 0.42);
   --shadow-overlay: 0 24px 64px rgba(0, 0, 0, 0.65);
 
   color-scheme: dark;

@@ -1,0 +1,291 @@
+---
+import type { HeroAsset } from "../data/heroes";
+
+interface Props {
+  asset: HeroAsset;
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  /** Homepage uses right-offset editorial composition; subpages use bottom-left magazine cover */
+  align?: "home" | "bottom-left";
+  /** Anchor ID of the content section directly below the hero */
+  targetId?: string;
+}
+
+const {
+  asset,
+  eyebrow,
+  title,
+  subtitle,
+  align = "bottom-left",
+  targetId = "page-content",
+} = Astro.props;
+---
+
+<section
+  class:list={["imm-hero", `imm-hero--${align}`]}
+  data-immersive-hero
+>
+  <div class="imm-hero-media" aria-hidden="true">
+    <img
+      src={asset.src}
+      alt={asset.alt}
+      style={`object-position: ${asset.position};`}
+      loading="eager"
+      fetchpriority="high"
+      decoding="async"
+      data-hero-img
+    />
+  </div>
+
+  <!-- Top readability gradient for transparent nav + bottom atmospheric fade into body canvas -->
+  <div class="imm-hero-scrim" aria-hidden="true"></div>
+  <div class="imm-hero-fade" aria-hidden="true"></div>
+
+  <div class="shell imm-hero-content" data-hero-copy>
+    <div class="imm-hero-text">
+      {eyebrow && <p class="imm-hero-eyebrow">{eyebrow}</p>}
+      <h1 class="imm-hero-title">{title}</h1>
+      {subtitle && <p class="imm-hero-sub">{subtitle}</p>}
+    </div>
+  </div>
+
+  <a
+    href={`#${targetId}`}
+    class="imm-scroll-cue"
+    aria-label="向下滚动浏览正文"
+  >
+    <span class="cue-dots" aria-hidden="true">
+      <i></i><i></i><i></i><i></i>
+    </span>
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6"></path>
+    </svg>
+  </a>
+</section>
+
+<script>
+  const hero = document.querySelector<HTMLElement>("[data-immersive-hero]");
+  if (hero) {
+    const img = hero.querySelector<HTMLElement>("[data-hero-img]");
+    const copy = hero.querySelector<HTMLElement>("[data-hero-copy]");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        if (reduced.matches) return;
+        const h = hero.offsetHeight || window.innerHeight;
+        const progress = Math.min(1, Math.max(0, window.scrollY / h));
+        if (img) {
+          const scale = 1 + progress * 0.065;
+          const shift = progress * 34;
+          img.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
+        }
+        if (copy) {
+          copy.style.opacity = String(Math.max(0.08, 1 - progress * 1.15));
+          copy.style.transform = `translate3d(0, ${(progress * -18).toFixed(1)}px, 0)`;
+        }
+      });
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  }
+</script>
+
+<style>
+  .imm-hero {
+    position: relative;
+    width: 100%;
+    height: 100svh;
+    min-height: 540px;
+    max-height: 1080px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    background: #0b0e12;
+    isolation: isolate;
+  }
+
+  .imm-hero-media {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+  }
+
+  .imm-hero-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    will-change: transform;
+  }
+
+  /* Subtle dark scrims: strong top band for nav contrast + bottom-left radial vignette for title legibility */
+  .imm-hero-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background:
+      linear-gradient(180deg, rgba(6, 9, 13, 0.68) 0%, rgba(6, 9, 13, 0.22) 20%, rgba(6, 9, 13, 0.14) 52%, rgba(6, 9, 13, 0.72) 84%, rgba(6, 9, 13, 0.9) 100%),
+      radial-gradient(ellipse 68% 52% at 16% 86%, rgba(6, 9, 13, 0.56) 0%, transparent 100%);
+  }
+
+  /* Seamless blend in dark mode; crisp magazine-cover edge in light mode (avoids milky haze) */
+  .imm-hero-fade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: clamp(88px, 16vh, 170px);
+    z-index: 2;
+    background: linear-gradient(180deg, transparent 0%, var(--canvas) 100%);
+    pointer-events: none;
+  }
+
+  :global(html[data-theme="light"]) .imm-hero-fade {
+    height: 0;
+  }
+
+  .imm-hero-content {
+    position: relative;
+    z-index: 3;
+    padding-bottom: clamp(72px, 12vh, 132px);
+    will-change: transform, opacity;
+  }
+
+  .imm-hero--home {
+    justify-content: flex-end;
+  }
+
+  .imm-hero--home .imm-hero-content {
+    padding-top: var(--header-height);
+    padding-bottom: clamp(110px, 18vh, 190px);
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .imm-hero--home .imm-hero-text {
+    width: min(100%, 600px);
+  }
+
+  .imm-hero--bottom-left .imm-hero-text {
+    max-width: 660px;
+  }
+
+  .imm-hero-eyebrow {
+    font-family: var(--font-code);
+    font-size: clamp(11px, 0.9vw, 12.5px);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(206, 224, 238, 0.85);
+    margin: 0 0 14px;
+    text-shadow: 0 1px 12px rgba(0, 0, 0, 0.4);
+  }
+
+  .imm-hero-title {
+    font-size: clamp(34px, 5vw, 66px);
+    font-weight: 720;
+    line-height: 1.06;
+    letter-spacing: -0.038em;
+    color: #f6f4ef;
+    margin: 0;
+    text-shadow: 0 2px 24px rgba(0, 0, 0, 0.36);
+  }
+
+  .imm-hero--bottom-left .imm-hero-title {
+    font-size: clamp(34px, 4.4vw, 56px);
+  }
+
+  .imm-hero-sub {
+    margin: 18px 0 0;
+    font-size: clamp(15px, 1.35vw, 18px);
+    line-height: 1.72;
+    color: rgba(235, 240, 245, 0.84);
+    max-width: 44ch;
+    text-shadow: 0 1px 16px rgba(0, 0, 0, 0.42);
+  }
+
+  .imm-scroll-cue {
+    position: absolute;
+    right: var(--gutter);
+    bottom: clamp(28px, 5vh, 48px);
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    color: rgba(242, 239, 233, 0.72);
+    padding: 8px;
+    transition: color var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
+  }
+
+  .imm-scroll-cue:hover {
+    color: #ffffff;
+    transform: translateY(3px);
+  }
+
+  .cue-dots {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .cue-dots i {
+    width: 3px;
+    height: 3px;
+    border-radius: 999px;
+    background: currentColor;
+    opacity: 0.55;
+  }
+
+  .cue-dots i:nth-child(1) { opacity: 0.25; }
+  .cue-dots i:nth-child(2) { opacity: 0.45; }
+  .cue-dots i:nth-child(3) { opacity: 0.7; }
+  .cue-dots i:nth-child(4) { opacity: 0.95; }
+
+  @media (max-width: 767px) {
+    .imm-hero {
+      height: 100svh;
+      min-height: 520px;
+    }
+
+    .imm-hero--home {
+      justify-content: flex-end;
+    }
+
+    .imm-hero--home .imm-hero-content {
+      justify-content: flex-start;
+      padding-bottom: 68px;
+    }
+
+    .imm-hero-content {
+      padding-bottom: 68px;
+    }
+
+    .imm-hero-text {
+      padding-right: 40px;
+    }
+
+    .imm-hero-sub {
+      font-size: 15px;
+      margin-top: 14px;
+    }
+  }
+</style>

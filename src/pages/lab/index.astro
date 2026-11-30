@@ -1,113 +1,55 @@
 ---
 import Layout from "../../layouts/Layout.astro";
-import { catalog } from "../../features/lab/catalog.mjs";
-import "../../styles/lab.css";
-
-const categories = [...new Set(catalog.map((item) => item.category))];
 ---
 
-<Layout title="Interactive iOS Lab" showSidebar={false}>
-  <div class="lab-page">
-    <header class="lab-intro">
-      <p class="eyebrow">INTERACTIVE WORKBENCH · {catalog.length} EXPERIMENTS</p>
-      <h1>Interactive iOS Lab</h1>
-      <p class="lab-intro-en" lang="en">
-        Explore how iOS works, one interaction at a time.
-      </p>
-      <p>通过确定性状态机与交互式关系图，亲手验证 Objective-C Runtime、ARC、GCD、RunLoop 与 Block 底层机制。</p>
-    </header>
-
-    <div class="lab-toolbar">
-      <div class="lab-cat-pills" role="group" aria-label="按实验分类筛选">
-        <button type="button" class="lab-cat-pill" data-cat="" aria-pressed="true">
-          全部 ({catalog.length})
-        </button>
-        {categories.map((c) => (
-          <button type="button" class="lab-cat-pill" data-cat={c} aria-pressed="false">
-            {c}
-          </button>
-        ))}
-      </div>
-
-      <div class="lab-search-wrap">
-        <label for="category" class="sr-only">实验分类</label>
-        <select id="category" hidden>
-          <option value="">全部分类</option>
-          {categories.map((c) => <option value={c}>{c}</option>)}
-        </select>
-
-        <label for="keyword" class="sr-only">搜索实验</label>
-        <input
-          type="search"
-          id="keyword"
-          placeholder="搜索实验，如 weak、IMP…"
-          autocomplete="off"
-        />
-      </div>
-    </div>
-
-    <div class="lab-list">
-      {catalog.map((item, idx) => (
-        <section class="lab-item" data-category={item.category}>
-          <div>
-            <div class="lab-item-meta">
-              <span class="eyebrow">{item.category}</span>
-              <span class="mono-meta">
-                {idx === 0 ? "推荐入门 · " : ""}{item.level} · 约 {item.minutes} 分钟
-              </span>
-            </div>
-            <h2>
-              <a href={`/lab/${item.slug}/`}>{item.title}</a>
-            </h2>
-            <p>{item.intro}</p>
-          </div>
-
-          <div class="lab-bottom">
-            <div class="lab-keywords">
-              {item.keywords.map((kw) => (
-                <span class="tag">{kw}</span>
-              ))}
-            </div>
-            <a href={`/lab/${item.slug}/`} class="lab-enter">
-              进入实验 <span aria-hidden="true">↗</span>
-            </a>
-          </div>
-        </section>
-      ))}
-    </div>
-
-    <p id="no-matches" hidden role="status" class="mono-meta" style="margin-top: 24px;">
-      没有匹配的实验。请清除关键词或切换全部分类。
+<Layout
+  title="实验室已归档"
+  description="独立 Interactive iOS Lab 栏目已归档，相关内容与技术笔记仍在文章区保留。"
+  noindex={true}
+>
+  <div class="archive-notice">
+    <p class="eyebrow">ARCHIVED · LEGACY LAB</p>
+    <h1>独立技术实验室已归档</h1>
+    <p>
+      Zysmy’s Lab 已重构为以摄影、写作、作品与个人记录为核心的六页独立空间，不再将独立交互实验室作为站点主导航与核心入口。
     </p>
+    <p>
+      原有实验模型与测试已完整归档保留在仓库历史中；技术文章中的嵌入式示例（如《手动内存管理》）继续保持可用。
+    </p>
+    <div class="archive-links">
+      <a href="/categories/all/" class="subnav-chip">前往文章列表 →</a>
+      <a href="/blog/%E3%80%90OC%E3%80%91%E6%89%8B%E5%8A%A8%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86/" class="subnav-chip">
+        查看《手动内存管理》
+      </a>
+      <a href="/" class="subnav-chip">返回首页</a>
+    </div>
   </div>
 </Layout>
 
-<script>
-  const category = document.querySelector<HTMLSelectElement>("#category")!;
-  const keyword = document.querySelector<HTMLInputElement>("#keyword")!;
-  const pills = [...document.querySelectorAll<HTMLButtonElement>(".lab-cat-pill")];
-  const cards = [...document.querySelectorAll<HTMLElement>(".lab-item")];
-
-  function filter() {
-    const query = keyword.value.trim().toLowerCase();
-    for (const card of cards) {
-      card.hidden =
-        Boolean(category.value && card.dataset.category !== category.value) ||
-        !card.textContent?.toLowerCase().includes(query);
-    }
-    document.querySelector<HTMLElement>("#no-matches")!.hidden = cards.some(
-      (card) => !card.hidden,
-    );
+<style>
+  .archive-notice {
+    max-width: 680px;
+    margin: 56px auto 48px;
+    display: grid;
+    gap: 16px;
   }
-
-  pills.forEach((pill) => {
-    pill.addEventListener("click", () => {
-      category.value = pill.dataset.cat || "";
-      pills.forEach((p) => p.setAttribute("aria-pressed", String(p === pill)));
-      filter();
-    });
-  });
-
-  category.onchange = filter;
-  keyword.oninput = filter;
-</script>
+  .archive-notice h1 {
+    font-size: clamp(26px, 3.5vw, 38px);
+    font-weight: 720;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    margin: 0;
+  }
+  .archive-notice p {
+    font-size: 15.5px;
+    line-height: 1.8;
+    color: var(--text-secondary);
+    margin: 0;
+  }
+  .archive-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 8px;
+  }
+</style>

@@ -1,0 +1,115 @@
+---
+import Layout from "../layouts/Layout.astro";
+import ImmersiveHero from "../components/ImmersiveHero.astro";
+import { HERO_ASSETS } from "../data/heroes";
+---
+
+<Layout
+  title="随笔"
+  description="记录技术之外的生活切片、阶段思考与慢下来的瞬间。"
+  fullBleed={true}
+  hasImmersiveHero={true}
+>
+  <ImmersiveHero
+    asset={HERO_ASSETS.thoughts}
+    eyebrow="THOUGHTS · JOURNAL"
+    title="随笔"
+    subtitle="记录成长的足迹，在一程一程的日常里，慢慢走向未来的自己。"
+    align="bottom-left"
+    targetId="page-content"
+  />
+
+  <div id="page-content" class="shell thoughts-shell">
+    <header class="thoughts-meta-bar">
+      <span class="mono-meta">时间轴 · 持续落笔中</span>
+      <nav class="thoughts-nav mono-meta" aria-label="延伸阅读">
+        <a href="/album/">光影相册</a>
+        <span aria-hidden="true">/</span>
+        <a href="/wall/">留言墙</a>
+      </nav>
+    </header>
+
+    <article class="thought-entry">
+      <time class="mono-meta">2026.07.30 · 建站手记</time>
+      <div class="thought-prose">
+        <p>
+          Zysmy’s Lab 起初只是用来安放 iOS 底层笔记的地方，慢慢也想留出一块更安静的角落，放一些与代码无关的片段——一场雨后的倒影、一次远行、或者某个阶段突然想明白的事。
+        </p>
+        <p>
+          把思考慢下来，把走过的地方记下来。等下一段真正值得留下的文字落笔，它会安静地出现在这条时间轴上。
+        </p>
+      </div>
+    </article>
+
+    <div class="thoughts-quiet-foot">
+      <p class="mono-meta">更多生活随笔持续落笔中</p>
+      <div class="thoughts-links">
+        <a href="/categories/all/">阅读技术文章 →</a>
+        <a href="/album/">浏览生活相册 →</a>
+      </div>
+    </div>
+  </div>
+</Layout>
+
+<style>
+  .thoughts-shell {
+    max-width: 720px;
+    padding-top: clamp(48px, 7vw, 84px);
+    padding-bottom: 48px;
+  }
+
+  .thoughts-meta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .thoughts-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .thoughts-nav a {
+    color: var(--text-muted);
+  }
+  .thoughts-nav a:hover {
+    color: var(--accent);
+  }
+
+  .thought-entry {
+    padding: 40px 0;
+    border-bottom: 1px solid var(--border);
+    display: grid;
+    gap: 18px;
+  }
+
+  .thought-prose {
+    display: grid;
+    gap: 18px;
+    font-size: 16.5px;
+    line-height: 1.95;
+    color: var(--text-secondary);
+  }
+
+  .thought-prose p {
+    margin: 0;
+  }
+
+  .thoughts-quiet-foot {
+    padding-top: 36px;
+    display: grid;
+    gap: 14px;
+  }
+
+  .thoughts-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 28px;
+    font-size: 14.5px;
+    font-weight: 500;
+  }
+</style>

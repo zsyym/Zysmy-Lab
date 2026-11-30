@@ -1,135 +1,256 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import HeaderBanner from "../components/HeaderBanner.astro";
-import { PAGE_BG_MAP } from "../consts";
+import ImmersiveHero from "../components/ImmersiveHero.astro";
+import { HERO_ASSETS } from "../data/heroes";
 import albums from "../data/albums.json";
 
 const totalPhotos = albums.reduce((sum, a) => sum + a.count, 0);
+
+// Curated scenic photography stream across both albums for cohesive gallery viewing
+const cityAlbum = albums.find((a) => a.name === "城市");
+const dailyAlbum = albums.find((a) => a.name === "日常");
+const stream = [
+  ...(cityAlbum?.images.slice(0, 9).map((src, idx) => ({
+    src,
+    album: cityAlbum.name,
+    alt: `${cityAlbum.name} · 第 ${idx + 1} 张`,
+  })) ?? []),
+  ...(dailyAlbum?.images.slice(3, 9).map((src, idx) => ({
+    src,
+    album: dailyAlbum.name,
+    alt: `${dailyAlbum.name} · 第 ${idx + 4} 张`,
+  })) ?? []),
+];
 ---
 
-<Layout title="相册" description="光、城市与到过的地方。" showSidebar={false}>
-  <div slot="banner">
-    <HeaderBanner
-      subtitle={`PHOTO GALLERY · ${albums.length} ALBUMS · ${totalPhotos} PHOTOS`}
-      title="相册"
-      description="光、城市与日常瞬间——明媚直到世界和平。"
-      bgImage={PAGE_BG_MAP.album}
-    />
+<Layout
+  title="相册"
+  description="光、城市与到过的地方。"
+  fullBleed={true}
+  hasImmersiveHero={true}
+>
+  <ImmersiveHero
+    asset={HERO_ASSETS.gallery}
+    eyebrow={`GALLERY · ${totalPhotos} PHOTOS`}
+    title="相册"
+    subtitle="光、城市与到过的地方——明媚直到世界和平。"
+    align="bottom-left"
+    targetId="page-content"
+  />
+
+  <div id="page-content" class="shell gallery-body">
+    <!-- Album Portals (Reference-inspired borderless photography covers) -->
+    <section class="editorial-section">
+      <header class="section-bar">
+        <div>
+          <p class="eyebrow">01 / ALBUMS</p>
+          <h2>专辑索引</h2>
+        </div>
+        <span class="mono-meta">{albums.length} 个专辑 · {totalPhotos} 张原图</span>
+      </header>
+
+      <div class="album-portals">
+        {albums.map((album) => (
+          <a href={`/album/${encodeURIComponent(album.slug)}/`} class="portal-card">
+            <img src={album.cover} alt={album.name} loading="eager" decoding="async" />
+            <div class="portal-scrim" aria-hidden="true"></div>
+            <div class="portal-overlay">
+              <div>
+                <h3>{album.name}</h3>
+                <span class="mono-meta">{album.count} 张 · {album.date}</span>
+              </div>
+              <span class="portal-arrow" aria-hidden="true">→</span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- Photography-first Natural Aspect Ratio Masonry Wall -->
+    <section class="editorial-section">
+      <header class="section-bar">
+        <div>
+          <p class="eyebrow">02 / SELECTED FRAMES</p>
+          <h2>精选光影</h2>
+        </div>
+        <span class="mono-meta">点击任意照片全屏浏览 · 支持方向键切换</span>
+      </header>
+
+      <div class="masonry-wall">
+        {stream.map((photo) => (
+          <button
+            type="button"
+            class="masonry-item"
+            data-pswp-src={photo.src}
+            aria-label={`全屏查看：${photo.alt}`}
+          >
+            <img src={photo.src} alt={photo.alt} loading="lazy" decoding="async" />
+          </button>
+        ))}
+      </div>
+    </section>
   </div>
 
-  <div class="album-grid">
-    {albums.map((album) => (
-      <a href={`/album/${encodeURIComponent(album.slug)}/`} class="album-card">
-        <div class="album-cover">
-          <img src={album.cover} alt={album.name} loading="eager" decoding="async" />
-          <span class="album-badge mono-meta">{album.count} 张</span>
-        </div>
-        <div class="album-info">
-          <h2>{album.name}</h2>
-          <div class="album-meta mono-meta">
-            <time datetime={album.date}>{album.date}</time>
-            <span>进入专辑 ↗</span>
-          </div>
-        </div>
-      </a>
-    ))}
-  </div>
-
-  {albums.length === 0 && (
-    <div class="album-empty">
-      <p>暂无相册</p>
-      <span class="mono-meta">请将图片放入 public/images/album/&lt;专辑名&gt;/ 目录下</span>
-    </div>
-  )}
+  <div id="pswp-gallery" class="hidden"></div>
 </Layout>
 
 <style>
-  .album-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-    gap: 20px;
+  .gallery-body {
     padding-bottom: 32px;
   }
 
-  .album-card {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    border-radius: var(--radius-card);
-    border: 1px solid var(--border);
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
-    color: var(--text);
-    transition: border-color var(--motion-fast) var(--ease), transform var(--motion-base) var(--ease-spring);
+  .album-portals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 20px;
   }
 
-  .album-card:hover {
-    border-color: var(--accent);
-    transform: translateY(-2px);
-  }
-
-  .album-cover {
+  .portal-card {
     position: relative;
+    display: block;
     aspect-ratio: 16 / 10;
+    border-radius: var(--radius-card);
     overflow: hidden;
     background: var(--surface-muted);
+    color: #f6f4ef;
   }
 
-  .album-cover img {
+  .portal-card img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     object-position: center 22%;
     display: block;
-    transition: transform 420ms var(--ease-spring);
+    transition: transform 520ms var(--ease);
   }
 
-  .album-card:hover .album-cover img {
+  .portal-card:hover img {
     transform: scale(1.04);
   }
 
-  .album-badge {
+  .portal-scrim {
     position: absolute;
-    right: 12px;
-    bottom: 12px;
-    padding: 3px 9px;
-    border-radius: var(--radius-pill);
-    background: rgba(12, 16, 20, 0.72);
-    backdrop-filter: blur(8px);
-    color: #f2f0ea;
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    inset: 0;
+    background: linear-gradient(180deg, transparent 36%, rgba(6, 9, 13, 0.56) 70%, rgba(6, 9, 13, 0.9) 100%);
   }
 
-  .album-info {
-    padding: 16px 18px;
-    display: grid;
-    gap: 8px;
-  }
-
-  .album-info h2 {
-    font-size: 18px;
-    font-weight: 680;
-    margin: 0;
-    color: var(--text);
-  }
-
-  .album-meta {
+  .portal-overlay {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: 18px;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
+    gap: 12px;
   }
 
-  .album-card:hover .album-meta span {
-    color: var(--accent);
+  .portal-overlay h3 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #ffffff;
+    margin: 0 0 3px;
   }
 
-  .album-empty {
-    padding: 48px 24px;
-    border-radius: var(--radius-card);
-    border: 1px dashed var(--border-strong);
-    text-align: center;
-    color: var(--text-muted);
-    display: grid;
-    gap: 8px;
+  .portal-overlay .mono-meta {
+    color: rgba(242, 239, 233, 0.78);
+  }
+
+  .portal-arrow {
+    font-size: 20px;
+    color: rgba(255, 255, 255, 0.86);
+    transition: transform var(--motion-fast) var(--ease);
+  }
+
+  .portal-card:hover .portal-arrow {
+    transform: translateX(4px);
+  }
+
+  /* Pure Natural-Ratio Masonry Photography Wall (Zero heavy borders) */
+  .masonry-wall {
+    column-count: 3;
+    column-gap: 12px;
+  }
+
+  .masonry-item {
+    display: block;
+    width: 100%;
+    padding: 0;
+    margin: 0 0 12px;
+    border: 0;
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--surface-muted);
+    break-inside: avoid;
+    cursor: zoom-in;
+  }
+
+  .masonry-item img {
+    width: 100%;
+    height: auto;
+    display: block;
+    transition: transform 420ms var(--ease), opacity var(--motion-base) var(--ease);
+  }
+
+  .masonry-item:hover img {
+    transform: scale(1.025);
+    opacity: 0.94;
+  }
+
+  @media (max-width: 900px) {
+    .masonry-wall {
+      column-count: 2;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .masonry-wall {
+      column-count: 2;
+      column-gap: 8px;
+    }
+    .masonry-item {
+      margin-bottom: 8px;
+    }
   }
 </style>
+
+<script>
+  import PhotoSwipe from "photoswipe";
+  import "photoswipe/dist/photoswipe.css";
+
+  const tiles = [...document.querySelectorAll<HTMLElement>("[data-pswp-src]")];
+  tiles.forEach((el) => {
+    el.addEventListener("click", () => {
+      const src = el.dataset.pswpSrc || "";
+      const allImages = tiles
+        .map((node) => {
+          const img = node.querySelector<HTMLImageElement>("img");
+          return {
+            src: node.dataset.pswpSrc || "",
+            width: img?.naturalWidth || 1600,
+            height: img?.naturalHeight || 1200,
+          };
+        })
+        .filter((item) => item.src);
+
+      const startIndex = allImages.findIndex((item) => item.src === src);
+      const pswpElement = document.getElementById("pswp-gallery")!;
+      pswpElement.classList.remove("hidden");
+
+      const lightbox = new PhotoSwipe({
+        dataSource: allImages,
+        pswpModule: () => PhotoSwipe,
+        // @ts-ignore
+        element: pswpElement,
+        index: startIndex >= 0 ? startIndex : 0,
+        bgOpacity: 0.94,
+        spacing: 0.08,
+        allowPanToNext: true,
+        loop: true,
+        showHideAnimationType: "fade",
+        preload: [1, 2],
+      });
+      lightbox.init();
+    });
+  });
+</script>

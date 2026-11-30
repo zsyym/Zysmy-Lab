@@ -1,7 +1,7 @@
 ---
 import Layout from "../../layouts/Layout.astro";
-import HeaderBanner from "../../components/HeaderBanner.astro";
-import { PAGE_BG_MAP } from "../../consts";
+import ImmersiveHero from "../../components/ImmersiveHero.astro";
+import { HERO_ASSETS } from "../../data/heroes";
 import albums from "../../data/albums.json";
 
 export async function getStaticPaths() {
@@ -12,11 +12,11 @@ const { slug } = Astro.params;
 const album = albums.find((a) => a.slug === slug);
 
 if (!album) {
-  return Astro.redirect("/album");
+  return Astro.redirect("/album/");
 }
 
 const images = album.images;
-const coverImage = images[0] || PAGE_BG_MAP.album;
+const coverImage = images[0] || HERO_ASSETS.gallery.src;
 const count = images.length;
 const date = album.date || "2026-05-18";
 ---
@@ -24,115 +24,114 @@ const date = album.date || "2026-05-18";
 <Layout
   title={`${album.name} - 相册`}
   description={`${album.name} — 共 ${count} 张照片`}
-  showSidebar={false}
+  fullBleed={true}
+  hasImmersiveHero={true}
 >
-  <div slot="banner">
-    <HeaderBanner
-      subtitle={`ALBUM · ${count} PHOTOS · ${date}`}
-      title={album.name}
-      description="点击任意照片可全屏预览，支持键盘方向键与手势切换。"
-      bgImage={coverImage}
-    />
-  </div>
+  <ImmersiveHero
+    asset={{
+      src: coverImage,
+      alt: `${album.name} 专辑封面`,
+      position: "center 32%",
+      source: "专辑首图",
+    }}
+    eyebrow={`ALBUM · ${count} PHOTOS · ${date}`}
+    title={album.name}
+    subtitle="点击任意照片进入全屏视图，支持键盘方向键与手势翻页。"
+    align="bottom-left"
+    targetId="page-content"
+  />
 
-  <div class="album-detail-bar">
-    <a href="/album/" class="subnav-chip">← 返回相册</a>
-    <span class="mono-meta">共 {count} 张原图</span>
-  </div>
-
-  <div class="photo-grid">
-    {images.map((src, i) => (
-      <button
-        type="button"
-        class="photo-tile"
-        data-pswp-src={src}
-        data-pswp-width="1200"
-        data-pswp-height="900"
-        aria-label={`查看大图：${album.name} 第 ${i + 1} 张`}
-      >
-        <img
-          src={src}
-          alt={`${album.name} - ${i + 1}`}
-          loading="lazy"
-          decoding="async"
-        />
-      </button>
-    ))}
-  </div>
-
-  {images.length === 0 && (
-    <div class="album-empty">
-      <p>暂无照片</p>
-      <span class="mono-meta">该专辑暂无可用图片</span>
+  <div id="page-content" class="shell album-detail-body">
+    <div class="album-detail-bar">
+      <a href="/album/" class="mono-meta">← 返回全部相册</a>
+      <span class="mono-meta">共 {count} 张原图</span>
     </div>
-  )}
+
+    <div class="masonry-wall">
+      {images.map((src, i) => (
+        <button
+          type="button"
+          class="masonry-item"
+          data-pswp-src={src}
+          aria-label={`查看大图：${album.name} 第 ${i + 1} 张`}
+        >
+          <img
+            src={src}
+            alt={`${album.name} - ${i + 1}`}
+            loading="lazy"
+            decoding="async"
+          />
+        </button>
+      ))}
+    </div>
+  </div>
 
   <div id="pswp-gallery" class="hidden"></div>
 </Layout>
 
 <style>
+  .album-detail-body {
+    padding-top: clamp(36px, 5vw, 60px);
+    padding-bottom: 40px;
+  }
+
   .album-detail-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 20px;
+    padding-bottom: 18px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--border);
   }
 
-  .photo-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-    padding-bottom: 32px;
+  .album-detail-bar a:hover {
+    color: var(--accent);
   }
 
-  .photo-tile {
+  .masonry-wall {
+    column-count: 3;
+    column-gap: 12px;
+  }
+
+  .masonry-item {
+    display: block;
+    width: 100%;
     padding: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-media);
+    margin: 0 0 12px;
+    border: 0;
+    border-radius: 6px;
     overflow: hidden;
     background: var(--surface-muted);
-    aspect-ratio: 4 / 3;
-    cursor: pointer;
-    display: block;
-    transition: border-color var(--motion-fast) var(--ease), transform var(--motion-base) var(--ease-spring);
+    break-inside: avoid;
+    cursor: zoom-in;
   }
 
-  .photo-tile:hover {
-    border-color: var(--accent);
-    transform: translateY(-2px);
-  }
-
-  .photo-tile img {
+  .masonry-item img {
     width: 100%;
-    height: 100%;
-    object-fit: cover;
+    height: auto;
     display: block;
-    transition: transform 380ms var(--ease-spring);
+    transition: transform 420ms var(--ease), opacity var(--motion-base) var(--ease);
   }
 
-  .photo-tile:hover img {
-    transform: scale(1.04);
+  .masonry-item:hover img {
+    transform: scale(1.025);
+    opacity: 0.94;
   }
 
-  .album-empty {
-    padding: 48px 24px;
-    border-radius: var(--radius-card);
-    border: 1px dashed var(--border-strong);
-    text-align: center;
-    color: var(--text-muted);
-  }
-
-  @media (max-width: 1023px) {
-    .photo-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+  @media (max-width: 900px) {
+    .masonry-wall {
+      column-count: 2;
     }
   }
 
-  @media (max-width: 640px) {
-    .photo-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
+  @media (max-width: 520px) {
+    .masonry-wall {
+      column-count: 2;
+      column-gap: 8px;
+    }
+    .masonry-item {
+      margin-bottom: 8px;
     }
   }
 </style>
@@ -142,16 +141,17 @@ const date = album.date || "2026-05-18";
   import "photoswipe/dist/photoswipe.css";
 
   const tiles = [...document.querySelectorAll<HTMLElement>("[data-pswp-src]")];
-
   tiles.forEach((el) => {
     el.addEventListener("click", () => {
       const src = el.dataset.pswpSrc || "";
       const allImages = tiles
         .map((node) => {
           const img = node.querySelector<HTMLImageElement>("img");
-          const w = img?.naturalWidth || parseInt(node.dataset.pswpWidth || "1200", 10);
-          const h = img?.naturalHeight || parseInt(node.dataset.pswpHeight || "900", 10);
-          return { src: node.dataset.pswpSrc || "", width: w, height: h };
+          return {
+            src: node.dataset.pswpSrc || "",
+            width: img?.naturalWidth || 1600,
+            height: img?.naturalHeight || 1200,
+          };
         })
         .filter((item) => item.src);
 
@@ -165,14 +165,13 @@ const date = album.date || "2026-05-18";
         // @ts-ignore
         element: pswpElement,
         index: startIndex >= 0 ? startIndex : 0,
-        bgOpacity: 0.92,
-        spacing: 0.1,
+        bgOpacity: 0.94,
+        spacing: 0.08,
         allowPanToNext: true,
         loop: true,
         showHideAnimationType: "fade",
         preload: [1, 2],
       });
-
       lightbox.init();
     });
   });

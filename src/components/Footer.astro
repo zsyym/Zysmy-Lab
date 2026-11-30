@@ -11,12 +11,11 @@ const groups = [
     ],
   },
   {
-    title: "正在研究",
+    title: "正在关注",
     links: [
       { label: "Objective-C Runtime", href: "/categories/runtime/" },
-      { label: "内存管理与 ARC", href: "/lab/arc-reference-counting/" },
-      { label: "多线程与 GCD", href: "/lab/gcd-queues/" },
-      { label: "RunLoop 机制", href: "/lab/runloop-modes/" },
+      { label: "内存管理", href: "/categories/内存管理/" },
+      { label: "多线程与并发", href: "/categories/多线程/" },
       { label: "开发资源", href: "/resources/" },
     ],
   },
@@ -65,13 +64,11 @@ const iconMap: Record<string, string> = {
   <footer class="site-footer">
     <div class="shell foot-grid">
       <div class="foot-brand">
-        <a class="foot-brand-link" href="/">
-          <span>{SITE.title}</span>
-        </a>
+        <a class="foot-brand-link" href="/">{SITE.title}</a>
         <p>{SITE.description}</p>
         <div class="foot-uptime">
           <span class="status-dot" aria-hidden="true"></span>
-          <span id="site-uptime">持续记录中 · 始于 2026-05-04</span>
+          <span id="site-uptime">始于 2026-05-04</span>
         </div>
       </div>
 
@@ -160,7 +157,7 @@ const iconMap: Record<string, string> = {
   if (uptimeEl) {
     const start = new Date("2026-05-04T00:00:00+08:00").getTime();
     const days = Math.max(1, Math.floor((Date.now() - start) / 86400000));
-    uptimeEl.textContent = `实验室已运行 ${days} 天`;
+    uptimeEl.textContent = `已安静运行 ${days} 天`;
   }
 
   const pills = document.querySelectorAll<HTMLButtonElement>("[data-theme-pref]");
@@ -181,7 +178,7 @@ const iconMap: Record<string, string> = {
   const topBtn = document.getElementById("back-to-top");
   function syncTopButton() {
     if (!topBtn) return;
-    topBtn.dataset.visible = window.scrollY > 360 ? "true" : "false";
+    topBtn.dataset.visible = window.scrollY > 420 ? "true" : "false";
   }
   syncTopButton();
   window.addEventListener("scroll", syncTopButton, { passive: true });

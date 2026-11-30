@@ -1,8 +1,9 @@
 ---
 import Layout from "../../layouts/Layout.astro";
+import ImmersiveHero from "../../components/ImmersiveHero.astro";
 import PostList from "../../features/articles/PostList.astro";
+import { HERO_ASSETS } from "../../data/heroes";
 import { profile } from "../../data/profile";
-import { catalog } from "../../features/lab/catalog.mjs";
 import { chronologicalPosts, getTags, getCategories } from "../../utils/posts";
 
 export async function getStaticPaths() {
@@ -29,78 +30,89 @@ const seriesList = [
 ];
 ---
 
-<Layout title={selected || "文章"} showSidebar={false}>
-  <div class="library-shell">
-    <header class="library-head">
-      <p class="eyebrow">WRITING ARCHIVE · {filtered.length} POSTS</p>
-      <h1>{selected ? `# ${selected}` : "文章列表"}</h1>
-      <p>
-        {selected
-          ? `共筛选出 ${filtered.length} 篇与「${selected}」相关的 iOS 技术笔记。`
-          : "所有的底层探索、源码拆解与工程记录，都在这里留下足迹。"}
-      </p>
-      <nav class="library-subnav" aria-label="阅读工具">
-        <a href="/search/" class="subnav-chip">全文搜索</a>
-        <a href="/articles/series/" class="subnav-chip">文章系列</a>
-        <a href="/articles/archive/" class="subnav-chip">按年归档</a>
-        {selected && <a href="/categories/all/" class="subnav-chip">清除筛选 ×</a>}
+<Layout
+  title={selected ? `${selected} - 文章` : "文章"}
+  fullBleed={true}
+  hasImmersiveHero={true}
+>
+  <ImmersiveHero
+    asset={HERO_ASSETS.blog}
+    eyebrow={`BLOG · ${filtered.length} POSTS`}
+    title={selected ? `# ${selected}` : "文章"}
+    subtitle={
+      selected
+        ? `当前筛选「${selected}」，共收录 ${filtered.length} 篇技术笔记。`
+        : "所有的思绪、底层探索与工程实践，都在这里留下足迹。"
+    }
+    align="bottom-left"
+    targetId="page-content"
+  />
+
+  <div id="page-content" class="shell blog-body">
+    <div class="blog-tools">
+      <form class="blog-search" action="/search/" method="get" role="search">
+        <label for="blog-q" class="sr-only">搜索文章</label>
+        <input
+          id="blog-q"
+          name="q"
+          type="search"
+          placeholder="搜索标题、标签或正文关键词…"
+          autocomplete="off"
+        />
+        <button type="submit">搜索</button>
+      </form>
+
+      <nav class="blog-sublinks" aria-label="文章导航工具">
+        <a href="/articles/series/">文章系列</a>
+        <span aria-hidden="true">/</span>
+        <a href="/articles/archive/">按年归档</a>
+        {selected && (
+          <>
+            <span aria-hidden="true">/</span>
+            <a href="/categories/all/" class="clear-filter">清除筛选 ×</a>
+          </>
+        )}
       </nav>
-    </header>
+    </div>
 
-    <div class="articles-layout">
-      <div class="articles-main">
-        <section class="filter-strip" aria-label="按分类和标签筛选">
-          <div class="filter-row">
-            <span class="filter-label eyebrow">分类</span>
-            <div class="filter-chips">
-              <a
-                href="/categories/all/"
-                class="filter-chip"
-                aria-current={slug === "all" ? "page" : undefined}
-              >
-                全部 <span>{posts.length}</span>
-              </a>
-              {categories.map((c) => (
-                <a
-                  href={`/categories/${c.name.toLowerCase()}/`}
-                  class="filter-chip"
-                  aria-current={c.name === selected ? "page" : undefined}
-                >
-                  {c.name} <span>{c.count}</span>
-                </a>
-              ))}
-            </div>
-          </div>
-
-          <div class="filter-row">
-            <span class="filter-label eyebrow">标签</span>
-            <div class="filter-chips">
-              {tags.map((t) => (
-                <a
-                  href={`/categories/${t.name.toLowerCase()}/`}
-                  class="filter-chip"
-                  aria-current={t.name === selected ? "page" : undefined}
-                >
-                  #{t.name} <span>{t.count}</span>
-                </a>
-              ))}
-            </div>
-          </div>
-        </section>
+    <div class="blog-layout">
+      <div class="blog-main">
+        <nav class="tag-ribbon" aria-label="按分类和标签筛选">
+          <a
+            href="/categories/all/"
+            class="ribbon-item"
+            aria-current={slug === "all" ? "page" : undefined}
+          >
+            全部 <span>{posts.length}</span>
+          </a>
+          {categories.map((c) => (
+            <a
+              href={`/categories/${c.name.toLowerCase()}/`}
+              class="ribbon-item"
+              aria-current={c.name === selected ? "page" : undefined}
+            >
+              {c.name} <span>{c.count}</span>
+            </a>
+          ))}
+          {tags.map((t) => (
+            <a
+              href={`/categories/${t.name.toLowerCase()}/`}
+              class="ribbon-item"
+              aria-current={t.name === selected ? "page" : undefined}
+            >
+              #{t.name} <span>{t.count}</span>
+            </a>
+          ))}
+        </nav>
 
         <PostList posts={filtered} grouped={true} />
       </div>
 
-      <aside class="articles-rail" aria-label="站点导航卡片">
-        <section class="rail-card">
-          <div class="rail-author">
-            <span class="rail-monogram" aria-hidden="true">{profile.name[0]}</span>
-            <div>
-              <strong>{profile.name}</strong>
-              <span class="mono-meta">iOS Engineering</span>
-            </div>
-          </div>
-          <p class="rail-bio">{profile.introduction}</p>
+      <aside class="blog-rail" aria-label="作者与系列">
+        <section class="rail-block">
+          <span class="eyebrow">AUTHOR</span>
+          <h3>{profile.name}</h3>
+          <p>{profile.introduction}</p>
           <div class="rail-links">
             <a href="/about/">关于我 ↗</a>
             <a href="/wall/">留言墙</a>
@@ -108,9 +120,9 @@ const seriesList = [
         </section>
 
         {seriesList.length > 0 && (
-          <section class="rail-card">
-            <h2 class="eyebrow">ARTICLE SERIES</h2>
-            <ul class="rail-list">
+          <section class="rail-block">
+            <span class="eyebrow">SERIES</span>
+            <ul class="series-list">
               {seriesList.map((name) => (
                 <li>
                   <a href={`/articles/series/${encodeURIComponent(name)}/`}>
@@ -123,13 +135,13 @@ const seriesList = [
           </section>
         )}
 
-        <section class="rail-card rail-card--tint">
-          <span class="eyebrow">INTERACTIVE LAB</span>
-          <strong class="rail-promo-title">动手验证底层机制</strong>
-          <p class="rail-bio">
-            已上线 {catalog.length} 个 iOS 交互实验，覆盖 ARC、Runtime、GCD、RunLoop 与 Block。
-          </p>
-          <a href="/lab/" class="rail-cta">前往实验室 ↗</a>
+        <section class="rail-block">
+          <span class="eyebrow">ALSO EXPLORE</span>
+          <p>技术之外，也可以去看看正在开发的 App 练习，或者翻阅相册里的城市光影。</p>
+          <div class="rail-links">
+            <a href="/apps/">作品 ↗</a>
+            <a href="/album/">相册 ↗</a>
+          </div>
         </section>
       </aside>
     </div>
@@ -137,177 +149,193 @@ const seriesList = [
 </Layout>
 
 <style>
-  .articles-layout {
+  .blog-body {
+    padding-top: clamp(40px, 6vw, 72px);
+    padding-bottom: 32px;
+  }
+
+  .blog-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding-bottom: 24px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .blog-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: min(100%, 380px);
+    padding: 4px 4px 4px 12px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+  }
+
+  .blog-search:focus-within {
+    border-color: var(--accent);
+  }
+
+  .blog-search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 13.5px;
+    outline: none;
+  }
+
+  .blog-search button {
+    border: 0;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: var(--surface-muted);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease);
+  }
+  .blog-search button:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .blog-sublinks {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+    color: var(--text-muted);
+  }
+
+  .blog-sublinks a {
+    color: var(--text-secondary);
+  }
+  .blog-sublinks a:hover,
+  .clear-filter {
+    color: var(--accent) !important;
+  }
+
+  .blog-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 272px;
-    gap: 40px;
+    grid-template-columns: minmax(0, 1fr) 264px;
+    gap: 48px;
     align-items: start;
   }
 
-  .articles-main {
+  .blog-main {
     min-width: 0;
   }
 
-  .filter-strip {
-    display: grid;
-    gap: 12px;
-    padding: 16px 18px;
-    margin-bottom: 28px;
-    border-radius: var(--radius-card);
-    border: 1px solid var(--border);
-    background: var(--surface);
-  }
-
-  .filter-row {
-    display: grid;
-    grid-template-columns: 46px minmax(0, 1fr);
-    align-items: baseline;
-    gap: 10px;
-  }
-
-  .filter-chips {
+  .tag-ribbon {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 5px 9px;
+    padding-bottom: 22px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--border);
   }
 
-  .filter-chip {
+  .ribbon-item {
     display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 10px;
-    border-radius: var(--radius-pill);
-    font-size: 12.5px;
-    color: var(--text-secondary);
-    background: var(--surface-muted);
-    border: 1px solid transparent;
-    transition: border-color var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease), background-color var(--motion-fast) var(--ease);
+    align-items: baseline;
+    gap: 3px;
+    font-size: 12px;
+    color: var(--text-muted);
+    padding-bottom: 2px;
+    border-bottom: 1.5px solid transparent;
+    transition: color var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease);
   }
 
-  .filter-chip span {
+  .ribbon-item span {
     font-family: var(--font-code);
     font-size: 11px;
-    color: var(--text-muted);
+    opacity: 0.72;
   }
 
-  .filter-chip:hover {
-    border-color: var(--border-strong);
+  .ribbon-item:hover {
     color: var(--text);
   }
 
-  .filter-chip[aria-current="page"] {
-    background: var(--accent-soft);
-    border-color: var(--accent);
+  .ribbon-item[aria-current="page"] {
     color: var(--accent);
+    border-bottom-color: var(--accent);
     font-weight: 600;
   }
-  .filter-chip[aria-current="page"] span {
-    color: var(--accent);
-  }
 
-  .articles-rail {
+  .blog-rail {
     position: sticky;
-    top: 80px;
+    top: 84px;
     display: grid;
-    gap: 16px;
+    gap: 28px;
+    padding-left: 24px;
+    border-left: 1px solid var(--border);
   }
 
-  .rail-card {
-    padding: 18px;
-    border-radius: var(--radius-card);
-    border: 1px solid var(--border);
-    background: var(--surface);
+  .rail-block {
     display: grid;
-    gap: 10px;
+    gap: 8px;
   }
 
-  .rail-card--tint {
-    background: var(--surface-tint);
-  }
-
-  .rail-author {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .rail-monogram {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    border: 1px solid var(--border-strong);
-    background: var(--surface-muted);
-    color: var(--accent);
-    display: inline-grid;
-    place-items: center;
-    font: italic 700 18px Georgia, serif;
-    flex-shrink: 0;
-  }
-
-  .rail-author strong {
-    display: block;
-    font-size: 15px;
+  .rail-block h3 {
+    font-size: 17px;
+    font-weight: 650;
     color: var(--text);
+    margin: 2px 0 0;
   }
 
-  .rail-bio {
-    font-size: 13px;
-    line-height: 1.6;
+  .rail-block p {
+    font-size: 13.5px;
+    line-height: 1.7;
     color: var(--text-muted);
+    margin: 0;
   }
 
   .rail-links {
     display: flex;
-    gap: 14px;
+    gap: 16px;
     font-size: 13px;
+    margin-top: 2px;
   }
 
-  .rail-list {
+  .series-list {
     display: grid;
-    gap: 4px;
+    gap: 6px;
+    list-style: none;
+    padding: 0;
+    margin: 2px 0 0;
   }
 
-  .rail-list a {
+  .series-list a {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 6px 8px;
-    margin-inline: -8px;
-    border-radius: 8px;
     font-size: 13.5px;
     color: var(--text-secondary);
   }
-  .rail-list a:hover {
-    background: var(--surface-muted);
+  .series-list a:hover {
     color: var(--accent);
   }
 
-  .rail-promo-title {
-    font-size: 16px;
-    color: var(--text);
-  }
-
-  .rail-cta {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--accent);
-  }
-
-  @media (max-width: 1023px) {
-    .articles-layout {
+  @media (max-width: 960px) {
+    .blog-layout {
       grid-template-columns: minmax(0, 1fr);
-      gap: 28px;
+      gap: 36px;
     }
-    .articles-rail {
+
+    .blog-rail {
       position: static;
+      padding-left: 0;
+      border-left: 0;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    }
-  }
-
-  @media (max-width: 560px) {
-    .filter-row {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 6px;
     }
   }
 </style>

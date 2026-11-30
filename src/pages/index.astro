@@ -1,803 +1,731 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import ImmersiveHero from "../components/ImmersiveHero.astro";
+import { HERO_ASSETS } from "../data/heroes";
 import { profile } from "../data/profile";
-import { PAGE_BG_MAP } from "../consts";
+import { SOCIALS } from "../consts";
+import { projects } from "../data/projects";
 import albums from "../data/albums.json";
-import { catalog } from "../features/lab/catalog.mjs";
 import { getAllPosts, getPosts, postPath, readingMinutes } from "../utils/posts";
-import Ownership from "../features/lab/Ownership.astro";
-import Projects from "../features/home/Projects.astro";
-import PhotoDeck from "../features/home/PhotoDeck.astro";
 
 const allPosts = await getAllPosts();
-const { posts: latestPosts } = await getPosts({ limit: 4 });
+const { posts: featuredPosts } = await getPosts({ limit: 5 });
 const totalPhotos = albums.reduce((sum, a) => sum + a.count, 0);
+
+// 3 curated real scenic frames for the open homepage photography spread
+const gallerySpread = [
+  {
+    src: "/images/bg/IMG_9362.JPG",
+    caption: "城市 · 洪崖洞夜色",
+    albumHref: "/album/%E5%9F%8E%E5%B8%82/",
+  },
+  {
+    src: "/images/album/%E5%9F%8E%E5%B8%82/IMG_9372.JPG",
+    caption: "城市 · 寒山寺晨光",
+    albumHref: "/album/%E5%9F%8E%E5%B8%82/",
+  },
+  {
+    src: "/images/bg/IMG_9399.jpg",
+    caption: "日常 · 雨后倒影",
+    albumHref: "/album/%E6%97%A5%E5%B8%B8/",
+  },
+];
+
+const appVisuals: Record<string, { bg: string; icon: string; status: string }> = {
+  "3G-Share": {
+    bg: "linear-gradient(135deg, #2d6a87 0%, #1d4358 100%)",
+    icon: "M7 8h10M7 12h7M7 16h10M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z",
+    status: "已写总结",
+  },
+  Weather: {
+    bg: "linear-gradient(135deg, #3b7ea1 0%, #244b6b 100%)",
+    icon: "M17.5 19H9a5 5 0 1 1 1.2-9.85A6 6 0 0 1 21 13.5 5.5 5.5 0 0 1 17.5 19Z",
+    status: "已写总结",
+  },
+  Spotify: {
+    bg: "linear-gradient(135deg, #256f4d 0%, #164430 100%)",
+    icon: "M5 10c4.5-1.5 9.5-1.2 14 .9M6.2 13.8c3.8-1.1 8-.9 11.6.8M7.5 17.3c3-.8 6.4-.6 9.3.7",
+    status: "开发中",
+  },
+  网易云音乐: {
+    bg: "linear-gradient(135deg, #8e3b46 0%, #58212a 100%)",
+    icon: "M9 18V6l11-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm11-2a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z",
+    status: "资料待补",
+  },
+  Calculator: {
+    bg: "linear-gradient(135deg, #4f5966 0%, #2c333d 100%)",
+    icon: "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 4h8M8 12h2m4 0h2M8 16h2m4 0h2",
+    status: "资料待补",
+  },
+};
+
+const appPreview = projects.map((project) => {
+  const post = project.note ? allPosts.find((p) => p.id === `${project.note}.md`) : undefined;
+  const visual = appVisuals[project.name] ?? {
+    bg: "#2c333d",
+    icon: "M12 4v16M4 12h16",
+    status: "资料待补",
+  };
+  return {
+    name: project.name,
+    href: post ? postPath(post) : "/apps/",
+    hasNote: Boolean(post),
+    ...visual,
+  };
+});
 ---
 
-<Layout title="首页" fullBleed={true}>
-  <!-- Compact Atmospheric Editorial Intro (keeps Bento Grid visible above the fold) -->
-  <section class="home-masthead">
-    <div
-      class="home-masthead-bg"
-      style={`background-image: url('${PAGE_BG_MAP.home}');`}
-      aria-hidden="true"
-    ></div>
-    <div class="home-masthead-scrim" aria-hidden="true"></div>
+<Layout title="首页" fullBleed={true} hasImmersiveHero={true}>
+  <ImmersiveHero
+    asset={HERO_ASSETS.home}
+    eyebrow="ZYSMY’S LAB"
+    title="Hi, I’m Zysmy."
+    subtitle="这里是我的个人空间与长期写作角落。记录 iOS 开发、底层原理、城市光影，以及仍在成形的想法。"
+    align="home"
+    targetId="page-content"
+  />
 
-    <div class="shell home-masthead-inner">
-      <div class="masthead-primary">
-        <div class="masthead-kicker">
-          <span class="monogram" aria-hidden="true">{profile.name[0]}</span>
-          <span class="eyebrow">ZYSMY’S LAB · IOS ENGINEERING</span>
-        </div>
-        <h1>{profile.headline}</h1>
-        <p class="masthead-intro">{profile.introduction}</p>
-      </div>
-
-      <div class="masthead-aside">
-        <div class="masthead-stats">
-          <span><strong>{allPosts.length}</strong> 篇技术笔记</span>
-          <span aria-hidden="true">/</span>
-          <span><strong>{catalog.length}</strong> 个交互实验</span>
-          <span aria-hidden="true">/</span>
-          <span><strong>{totalPhotos}</strong> 张影像切片</span>
-        </div>
-        <div class="masthead-links">
-          <a href="/lab/" class="masthead-link masthead-link--primary">进入 iOS 实验室 ↗</a>
-          <a href={profile.github} target="_blank" rel="noopener noreferrer" class="masthead-link">GitHub</a>
-          <a href="/about/" class="masthead-link">关于 {profile.name}</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 8-Column Asymmetric Bento Grid (1100px centered, reference-inspired rhythm) -->
-  <section class="shell bento-wrap" aria-label="Zysmy 实验室工作台">
-    <div class="bento-grid">
-      <!-- Area: lab (4 cols × 2 rows) -->
-      <div class="bento-cell bento-lab">
-        <Ownership link />
-      </div>
-
-      <!-- Area: focus (2 cols × 1 row) — Interactive Flip Card -->
-      <article class="bento-cell bento-focus" data-flip-card data-flipped="false">
-        <div class="focus-face focus-front">
-          <header class="focus-head">
-            <span class="eyebrow">FOCUS · IOS</span>
-            <button
-              type="button"
-              class="flip-btn"
-              data-flip-trigger
-              aria-label="翻转查看站主状态"
-              title="翻转卡片"
+  <div id="page-content" class="home-body shell">
+    <!-- 01. Open Editorial Personal Intro & Focus (Zero Boxes) -->
+    <section class="editorial-section intro-spread" aria-label="关于 Zysmy">
+      <div class="intro-lead">
+        <p class="eyebrow">01 / PROFILE</p>
+        <h2 class="intro-statement">
+          理解底层原理，是写出高质量代码的关键；记录生活瞬间，则是留住时间的另一种方式。
+        </h2>
+        <p class="intro-copy">
+          {profile.introduction}除了代码与架构，也喜欢在暮色与雨后拍下路过的城市和日常片段。
+        </p>
+        <div class="intro-links">
+          <a href="/about/">关于我 ↗</a>
+          {SOCIALS.map((s) => (
+            <a
+              href={s.url}
+              target={s.url.startsWith("http") ? "_blank" : undefined}
+              rel={s.url.startsWith("http") ? "noopener noreferrer" : undefined}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-                <path d="M3 3v5h5"></path>
-                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
-                <path d="M16 16h5v5"></path>
-              </svg>
-            </button>
-          </header>
-          <strong class="focus-title">底层原理与工程实践</strong>
-          <div class="focus-topics">
-            {profile.interests.map((topic) => (
-              <a href={`/categories/${topic.toLowerCase()}/`} class="tag">{topic}</a>
-            ))}
-          </div>
-        </div>
-
-        <div class="focus-face focus-back" hidden>
-          <header class="focus-head">
-            <span class="eyebrow">GITHUB · STATUS</span>
-            <button
-              type="button"
-              class="flip-btn"
-              data-flip-trigger
-              aria-label="返回研究方向"
-              title="返回正面"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-                <path d="M3 3v5h5"></path>
-                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
-                <path d="M16 16h5v5"></path>
-              </svg>
-            </button>
-          </header>
-          <p class="focus-note">
-            正在持续整理 Objective-C Runtime、ARC 内存模型与并发实验；GitHub 活跃快照待后续接入。
-          </p>
-          <a
-            href={profile.github}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="focus-gh"
-          >
-            @zsyym on GitHub <span aria-hidden="true">↗</span>
-          </a>
-        </div>
-      </article>
-
-      <!-- Area: apps (2 cols × 1 row) -->
-      <div class="bento-cell bento-apps">
-        <Projects />
-      </div>
-
-      <!-- Area: knowledge (2 cols × 3 rows) — Tall Editorial Notes & Search Column -->
-      <aside class="bento-cell bento-knowledge">
-        <header class="kb-head">
-          <div class="kb-title-row">
-            <span class="kb-icon" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <path d="m8 9-3 3 3 3M16 9l3 3-3 3M13.5 7l-3 10"></path>
-              </svg>
-            </span>
-            <div>
-              <h2>iOS 知识库</h2>
-              <span class="kb-status">
-                <span class="status-dot status-dot--amber" aria-hidden="true"></span>
-                <span>问答筹备中 · 检索可用</span>
-              </span>
-            </div>
-          </div>
-          <a href="/categories/all/" class="kb-expand" aria-label="浏览全部文章" title="全部文章">
-            ↗
-          </a>
-        </header>
-
-        <div class="kb-lead">
-          <strong>一起拆解<br />iOS 的每个为什么。</strong>
-          <p>聊原理，读机制。从问题出发，回到底层细节。</p>
-        </div>
-
-        <div class="kb-list" aria-label="最新技术笔记">
-          <div class="kb-list-label eyebrow">LATEST NOTES</div>
-          {latestPosts.map((post) => (
-            <a class="kb-entry" href={postPath(post)}>
-              <span class="kb-entry-meta mono-meta">
-                {post.data.category} · {(post.data.updatedDate ?? post.data.publishedDate).toISOString().slice(5, 10)} · {readingMinutes(post)}m
-              </span>
-              <span class="kb-entry-row">
-                <strong class="kb-entry-title">{post.data.title}</strong>
-                <span class="kb-arrow" aria-hidden="true">→</span>
-              </span>
+              {s.name}
             </a>
           ))}
         </div>
-
-        <form class="kb-search" action="/search/" method="get" role="search">
-          <label for="home-kb-q" class="sr-only">搜索 iOS 技术笔记</label>
-          <input
-            id="home-kb-q"
-            name="q"
-            type="search"
-            placeholder={`搜索 ${allPosts.length} 篇技术笔记…`}
-            autocomplete="off"
-          />
-          <button type="submit" aria-label="提交搜索">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 19V5M5 12l7-7 7 7"></path>
-            </svg>
-          </button>
-        </form>
-
-        <footer class="kb-foot">
-          <a href="/categories/all/">全部文章 ({allPosts.length})</a>
-          <a href="/categories/runtime/">Runtime 专题 →</a>
-        </footer>
-      </aside>
-
-      <!-- Area: photos (4 cols × 1 row) -->
-      <div class="bento-cell bento-photos">
-        <PhotoDeck />
       </div>
 
-      <!-- Area: journal (2 cols × 1 row) — Moody Photographic Editorial Card -->
-      <article class="bento-cell bento-journal">
-        <div
-          class="journal-bg"
-          style={`background-image: url('${PAGE_BG_MAP.album}');`}
-          aria-hidden="true"
-        ></div>
-        <div class="journal-scrim" aria-hidden="true"></div>
-        <div class="journal-body">
-          <span class="eyebrow journal-eyebrow">LAB NOTE</span>
-          <p class="journal-quote">
-            理解底层原理，是写出高质量代码的关键。
+      <dl class="intro-facts">
+        <div>
+          <dt class="eyebrow">学习方向</dt>
+          <dd class="fact-links">
+            {profile.interests.map((item, idx) => (
+              <>
+                {idx > 0 && <span aria-hidden="true">·</span>}
+                <a href={`/categories/${item.toLowerCase()}/`}>{item}</a>
+              </>
+            ))}
+          </dd>
+        </div>
+        <div>
+          <dt class="eyebrow">当前在做</dt>
+          <dd>深入 iOS 底层与客户端工程实践，持续打磨音乐类 App 仿写与长期技术笔记。</dd>
+        </div>
+        <div>
+          <dt class="eyebrow">兴趣与日常</dt>
+          <dd>城市散步摄影、界面审美观察、阅读技术经典与记录随想。</dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- 02. Selected Writing (Card-less Editorial Magazine Index) -->
+    <section class="editorial-section" aria-label="精选文章">
+      <header class="section-bar">
+        <div>
+          <p class="eyebrow">02 / WRITING</p>
+          <h2>近期文章</h2>
+        </div>
+        <div class="bar-actions">
+          <a href="/search/" class="section-bar-link">全文搜索</a>
+          <span class="mono-meta" aria-hidden="true">/</span>
+          <a href="/categories/all/" class="section-bar-link">
+            全部 {allPosts.length} 篇 →
+          </a>
+        </div>
+      </header>
+
+      <ol class="magazine-list">
+        {featuredPosts.map((post) => {
+          const dateStr = (post.data.updatedDate ?? post.data.publishedDate)
+            .toISOString()
+            .slice(0, 10);
+          return (
+            <li>
+              <a class="mag-row" href={postPath(post)}>
+                <time class="mono-meta mag-date" datetime={dateStr}>{dateStr}</time>
+                <div class="mag-body">
+                  <h3>{post.data.title}</h3>
+                  {post.data.description && <p>{post.data.description}</p>}
+                </div>
+                <div class="mag-meta">
+                  <span class="mono-meta">{readingMinutes(post)} 分钟</span>
+                  <span class="mag-arrow" aria-hidden="true">→</span>
+                </div>
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+
+    <!-- 03. Photography Showcase (Asymmetric Minimal-Chrome Spread) -->
+    <section class="editorial-section" aria-label="生活相册切片">
+      <header class="section-bar">
+        <div>
+          <p class="eyebrow">03 / GALLERY</p>
+          <h2>光影切片</h2>
+        </div>
+        <a href="/album/" class="section-bar-link">
+          浏览全部 {totalPhotos} 张照片 →
+        </a>
+      </header>
+
+      <div class="photo-spread">
+        {gallerySpread.map((item, idx) => (
+          <figure class:list={["spread-frame", idx === 0 && "spread-frame--feature"]}>
+            <button
+              type="button"
+              class="spread-btn"
+              data-home-preview={item.src}
+              data-home-caption={item.caption}
+              data-home-href={item.albumHref}
+              aria-label={`放大查看：${item.caption}`}
+            >
+              <img src={item.src} alt={item.caption} loading="lazy" decoding="async" />
+            </button>
+            <figcaption class="mono-meta">{item.caption}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+
+    <!-- 04. Apps Preview + Thoughts & Conversation Spread -->
+    <section class="editorial-section dual-spread" aria-label="作品与随笔">
+      <div class="dual-col">
+        <header class="section-bar">
+          <div>
+            <p class="eyebrow">04 / APPS</p>
+            <h2>作品与练习</h2>
+          </div>
+          <a href="/apps/" class="section-bar-link">查看作品页 →</a>
+        </header>
+
+        <ul class="app-strip">
+          {appPreview.map((app) => (
+            <li>
+              <a href={app.href} class="app-row">
+                <span class="app-icon" style={`background:${app.bg}`}>
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#f6f4ef"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d={app.icon}></path>
+                  </svg>
+                </span>
+                <div class="app-text">
+                  <strong>{app.name}</strong>
+                  <span class="mono-meta">
+                    {app.hasNote ? "含开发总结笔记" : "资料整理中"}
+                  </span>
+                </div>
+                <span class="app-status mono-meta">{app.status}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div class="dual-col">
+        <header class="section-bar">
+          <div>
+            <p class="eyebrow">05 / THOUGHTS &amp; SOCIAL</p>
+            <h2>随笔与来信</h2>
+          </div>
+          <a href="/thoughts/" class="section-bar-link">进入随笔 →</a>
+        </header>
+
+        <div class="thoughts-preview">
+          <p class="thoughts-lead">
+            在技术笔记之外，留出一块安静的角落写下生活观察、阅读片段与阶段的思考。
           </p>
-          <div class="journal-links">
-            <a href="/about/">关于实验室 ↗</a>
-            <a href="/wall/">留言墙</a>
+          <p class="mono-meta thoughts-note">
+            个人随笔栏目已就绪，首篇真实记录正在整理落笔中。
+          </p>
+
+          <div class="connect-grid">
+            <a href="/wall/" class="connect-tile">
+              <span class="eyebrow">GUESTBOOK</span>
+              <strong>去留言墙聊聊</strong>
+              <span>留下一句近况、建议或只是打个招呼 →</span>
+            </a>
+            <a href="/friends/" class="connect-tile">
+              <span class="eyebrow">FRIENDS</span>
+              <strong>友情链接</strong>
+              <span>认识更多独立创作者与交换友链 →</span>
+            </a>
           </div>
         </div>
-      </article>
+      </div>
+    </section>
+  </div>
+
+  <!-- Minimal Native Lightbox for Homepage Photo Spread -->
+  <dialog class="home-lightbox" id="home-lightbox" aria-label="照片预览">
+    <div class="lb-inner">
+      <div class="lb-top">
+        <span class="mono-meta" id="lb-caption"></span>
+        <div class="lb-actions">
+          <a href="/album/" id="lb-album-link" class="mono-meta">前往专辑 ↗</a>
+          <button type="button" id="lb-close" class="lb-close" aria-label="关闭预览">×</button>
+        </div>
+      </div>
+      <div class="lb-stage">
+        <img id="lb-img" src="" alt="" />
+      </div>
     </div>
-  </section>
+  </dialog>
 </Layout>
 
 <script>
-  for (const card of document.querySelectorAll<HTMLElement>("[data-flip-card]")) {
-    const front = card.querySelector<HTMLElement>(".focus-front")!;
-    const back = card.querySelector<HTMLElement>(".focus-back")!;
-    card.querySelectorAll<HTMLButtonElement>("[data-flip-trigger]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const flipped = card.dataset.flipped === "true";
-        card.dataset.flipped = String(!flipped);
-        front.hidden = !flipped;
-        back.hidden = flipped;
-      });
+  const dialog = document.getElementById("home-lightbox") as HTMLDialogElement | null;
+  const img = document.getElementById("lb-img") as HTMLImageElement | null;
+  const caption = document.getElementById("lb-caption");
+  const albumLink = document.getElementById("lb-album-link") as HTMLAnchorElement | null;
+  const closeBtn = document.getElementById("lb-close");
+
+  document.querySelectorAll<HTMLButtonElement>("[data-home-preview]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!dialog || !img) return;
+      img.src = btn.dataset.homePreview || "";
+      img.alt = btn.dataset.homeCaption || "照片预览";
+      if (caption) caption.textContent = btn.dataset.homeCaption || "";
+      if (albumLink) albumLink.href = btn.dataset.homeHref || "/album/";
+      dialog.showModal();
     });
-  }
+  });
+
+  closeBtn?.addEventListener("click", () => dialog?.close());
+  dialog?.addEventListener("click", (e) => {
+    if (e.target === dialog) dialog.close();
+  });
 </script>
 
 <style>
-  /* Compact Editorial Masthead */
-  .home-masthead {
-    position: relative;
-    overflow: hidden;
-    padding-top: calc(var(--header-height) + 34px);
-    padding-bottom: 26px;
+  .home-body {
+    padding-bottom: 24px;
   }
 
-  .home-masthead-bg {
-    position: absolute;
-    inset: 0;
-    background-size: cover;
-    background-position: center 42%;
-    opacity: 0.22;
-    transform: scale(1.03);
-    filter: saturate(0.75);
-  }
-
-  :global(html[data-theme="dark"]) .home-masthead-bg {
-    opacity: 0.3;
-  }
-
-  .home-masthead-scrim {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      180deg,
-      var(--hero-scrim-top) 0%,
-      color-mix(in srgb, var(--canvas) 75%, transparent) 64%,
-      var(--hero-scrim-bottom) 100%
-    );
-  }
-
-  .home-masthead-inner {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 24px 32px;
-    flex-wrap: wrap;
-  }
-
-  .masthead-primary {
-    max-width: 600px;
-  }
-
-  .masthead-kicker {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
-  }
-
-  .monogram {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    display: inline-grid;
-    place-items: center;
-    background: var(--surface);
-    border: 1px solid var(--border-strong);
-    color: var(--accent);
-    font: italic 700 16px Georgia, serif;
-  }
-
-  .home-masthead h1 {
-    font-size: clamp(30px, 4.1vw, 46px);
-    font-weight: 740;
-    line-height: 1.08;
-    letter-spacing: -0.04em;
-    text-wrap: balance;
-    color: var(--text);
-    margin: 0;
-  }
-
-  .masthead-intro {
-    margin-top: 12px;
-    font-size: 15px;
-    line-height: 1.65;
-    color: var(--text-secondary);
-    max-width: 52ch;
-  }
-
-  .masthead-aside {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 12px;
-  }
-
-  .masthead-stats {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    font-family: var(--font-code);
-    font-size: 12.5px;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .masthead-stats strong {
-    color: var(--text);
-    font-weight: 650;
-  }
-
-  .masthead-links {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  .masthead-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 36px;
-    padding: 0 13px;
-    border-radius: var(--radius-control);
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text-secondary);
-    font-size: 13.5px;
-    font-weight: 500;
-    transition: border-color var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
-  }
-
-  .masthead-link:hover {
-    border-color: var(--accent);
-    color: var(--text);
-    transform: translateY(-1px);
-  }
-
-  .masthead-link--primary {
-    background: var(--action);
-    border-color: transparent;
-    color: var(--on-action);
-    font-weight: 600;
-  }
-
-  .masthead-link--primary:hover {
-    background: var(--action-hover);
-    color: var(--on-action);
-    border-color: transparent;
-  }
-
-  /* 8-Column Asymmetric Bento Grid */
-  .bento-wrap {
-    padding-top: 8px;
-    padding-bottom: 16px;
-  }
-
-  .bento-grid {
+  /* 01. Open Editorial Intro Spread */
+  .intro-spread {
     display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-    grid-template-areas:
-      "lab lab lab lab focus focus knowledge knowledge"
-      "lab lab lab lab apps apps knowledge knowledge"
-      "photos photos photos photos journal journal knowledge knowledge";
-    gap: 16px;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 36px 56px;
+    align-items: start;
   }
 
-  .bento-cell {
-    min-width: 0;
-  }
-
-  .bento-lab { grid-area: lab; }
-  .bento-focus { grid-area: focus; }
-  .bento-apps { grid-area: apps; }
-  .bento-knowledge { grid-area: knowledge; }
-  .bento-photos { grid-area: photos; }
-  .bento-journal { grid-area: journal; }
-
-  /* Focus Flip Card (2x1) */
-  .bento-focus {
-    position: relative;
-    border-radius: var(--radius-card);
-    border: 1px solid var(--border);
-    background: var(--surface-focus);
-    box-shadow: var(--shadow-card);
-    padding: 18px 20px;
-    display: flex;
-    flex-direction: column;
-    transition: border-color var(--motion-fast) var(--ease);
-  }
-  .bento-focus:hover {
-    border-color: var(--border-strong);
-  }
-
-  .focus-face {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    height: 100%;
-  }
-  .focus-face[hidden] {
-    display: none;
-  }
-
-  .focus-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .flip-btn {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: color-mix(in srgb, var(--surface) 70%, transparent);
-    color: var(--text-muted);
-    display: inline-grid;
-    place-items: center;
-    cursor: pointer;
-    transition: color var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease), transform var(--motion-base) var(--ease);
-  }
-  .flip-btn:hover {
-    color: var(--accent);
-    border-color: var(--accent);
-    transform: rotate(90deg);
-  }
-
-  .focus-title {
-    font-size: 17px;
-    font-weight: 680;
-    letter-spacing: -0.02em;
-    color: var(--text);
-  }
-
-  .focus-topics {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: auto;
-  }
-
-  .focus-note {
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--text-secondary);
-  }
-
-  .focus-gh {
-    margin-top: auto;
-    font-family: var(--font-code);
-    font-size: 12.5px;
-    color: var(--accent);
-    font-weight: 500;
-  }
-
-  /* Knowledge Base & Latest Notes Tall Column (2x3) */
-  .bento-knowledge {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    padding: 20px;
-    border-radius: var(--radius-card);
-    border: 1px solid var(--border);
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
-  }
-
-  .kb-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-  }
-
-  .kb-title-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .kb-icon {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--surface-muted);
-    color: var(--accent);
-    display: inline-grid;
-    place-items: center;
-    flex-shrink: 0;
-  }
-
-  .kb-head h2 {
-    font-size: 15px;
-    font-weight: 680;
-    color: var(--text);
-    line-height: 1.25;
-    margin: 0;
-  }
-
-  .kb-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 2px;
-    font-size: 11.5px;
-    white-space: nowrap;
-    color: var(--text-muted);
-  }
-
-  .kb-expand {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    display: inline-grid;
-    place-items: center;
-    color: var(--text-muted);
-    border: 1px solid transparent;
-    font-size: 14px;
-  }
-  .kb-expand:hover {
-    color: var(--text);
-    border-color: var(--border);
-    background: var(--surface-muted);
-  }
-
-  .kb-lead strong {
-    display: block;
-    font-size: 19px;
-    font-weight: 700;
-    line-height: 1.28;
+  .intro-statement {
+    margin: 14px 0 18px;
+    font-size: clamp(22px, 2.5vw, 30px);
+    font-weight: 650;
+    line-height: 1.42;
     letter-spacing: -0.025em;
     color: var(--text);
   }
 
-  .kb-lead p {
-    margin-top: 6px;
-    font-size: 13px;
-    line-height: 1.55;
-    color: var(--text-muted);
+  .intro-copy {
+    font-size: 15.5px;
+    line-height: 1.8;
+    color: var(--text-secondary);
+    max-width: 54ch;
   }
 
-  .kb-list {
+  .intro-links {
+    margin-top: 22px;
     display: flex;
-    flex-direction: column;
-    border-top: 1px solid var(--border);
-    padding-top: 12px;
+    flex-wrap: wrap;
+    gap: 12px 22px;
+    font-size: 14px;
+    font-weight: 500;
   }
 
-  .kb-list-label {
-    margin-bottom: 6px;
-    font-size: 11px;
-  }
-
-  .kb-entry {
+  .intro-facts {
     display: grid;
-    gap: 3px;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border);
-    color: var(--text);
-  }
-  .kb-entry:last-child {
-    border-bottom: 0;
+    gap: 20px;
+    padding-left: 28px;
+    border-left: 1px solid var(--border);
   }
 
-  .kb-entry-meta {
-    font-size: 11.5px;
-  }
-
-  .kb-entry-row {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .kb-entry-title {
-    font-size: 13.5px;
-    font-weight: 560;
-    line-height: 1.4;
-    color: var(--text);
-    transition: color var(--motion-fast) var(--ease);
-  }
-
-  .kb-arrow {
-    font-size: 13px;
-    color: var(--text-muted);
-    flex-shrink: 0;
-    transition: transform var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease);
-  }
-
-  .kb-entry:hover .kb-entry-title {
-    color: var(--accent);
-  }
-  .kb-entry:hover .kb-arrow {
-    color: var(--accent);
-    transform: translateX(3px);
-  }
-
-  .kb-search {
-    margin-top: auto;
-    display: flex;
-    align-items: center;
+  .intro-facts > div {
+    display: grid;
     gap: 6px;
-    padding: 6px 6px 6px 12px;
-    border-radius: var(--radius-media);
-    border: 1px solid var(--border-strong);
-    background: var(--surface-muted);
-    transition: border-color var(--motion-fast) var(--ease);
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
   }
-  .kb-search:focus-within {
-    border-color: var(--accent);
+  .intro-facts > div:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
   }
 
-  .kb-search input {
-    width: 100%;
-    min-width: 0;
-    border: 0;
-    background: transparent;
-    color: var(--text);
-    font-size: 13px;
-    outline: none;
-  }
-  .kb-search input::placeholder {
-    color: var(--text-muted);
+  .intro-facts dd {
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: var(--text-secondary);
   }
 
-  .kb-search button {
-    width: 30px;
-    height: 30px;
-    border: 0;
-    border-radius: 8px;
-    background: var(--action);
-    color: var(--on-action);
-    display: inline-grid;
-    place-items: center;
-    flex-shrink: 0;
-    cursor: pointer;
-    transition: background-color var(--motion-fast) var(--ease);
-  }
-  .kb-search button:hover {
-    background: var(--action-hover);
-  }
-
-  .kb-foot {
+  .fact-links {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding-top: 10px;
-    border-top: 1px solid var(--border);
-    font-size: 12.5px;
+    gap: 6px 10px;
   }
-  .kb-foot a {
-    color: var(--text-muted);
+
+  .fact-links a {
+    color: var(--text);
+    font-weight: 520;
   }
-  .kb-foot a:hover {
+  .fact-links a:hover {
     color: var(--accent);
   }
-
-  /* Journal Photo-backed Editorial Card (2x1) */
-  .bento-journal {
-    position: relative;
-    overflow: hidden;
-    border-radius: var(--radius-card);
-    border: 1px solid var(--border);
-    min-height: 268px;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    box-shadow: var(--shadow-card);
+  .fact-links span {
+    color: var(--text-muted);
   }
 
-  .journal-bg {
-    position: absolute;
-    inset: 0;
-    background-size: cover;
-    background-position: center;
-    transition: transform 420ms var(--ease-spring);
-  }
-
-  .bento-journal:hover .journal-bg {
-    transform: scale(1.04);
-  }
-
-  .journal-scrim {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      180deg,
-      rgba(10, 14, 19, 0.3) 0%,
-      rgba(10, 14, 19, 0.72) 55%,
-      rgba(10, 14, 19, 0.92) 100%
-    );
-  }
-
-  .journal-body {
-    position: relative;
-    z-index: 1;
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
+  /* 02. Card-less Magazine Writing List */
+  .bar-actions {
+    display: inline-flex;
+    align-items: center;
     gap: 10px;
   }
 
-  .journal-eyebrow {
-    color: rgba(232, 238, 243, 0.72);
+  .magazine-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
   }
 
-  .journal-quote {
+  .magazine-list li {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mag-row {
+    display: grid;
+    grid-template-columns: 108px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 10px 28px;
+    padding: 20px 0;
+    color: var(--text);
+  }
+
+  .mag-body h3 {
+    font-size: clamp(16.5px, 1.5vw, 19px);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text);
+    margin: 0;
+    transition: color var(--motion-fast) var(--ease);
+  }
+
+  .mag-body p {
+    margin: 5px 0 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .mag-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    white-space: nowrap;
+  }
+
+  .mag-arrow {
+    color: var(--text-muted);
+    transition: transform var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease);
+  }
+
+  .mag-row:hover h3 {
+    color: var(--accent);
+  }
+  .mag-row:hover .mag-arrow {
+    color: var(--accent);
+    transform: translateX(4px);
+  }
+
+  /* 03. Asymmetric Photography Spread */
+  .photo-spread {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-rows: repeat(2, 220px);
+    gap: 16px;
+  }
+
+  .spread-frame {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .spread-frame--feature {
+    grid-row: 1 / -1;
+  }
+
+  .spread-btn {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-media);
+    overflow: hidden;
+    background: var(--surface-muted);
+    cursor: zoom-in;
+  }
+
+  .spread-btn img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 480ms var(--ease);
+  }
+
+  .spread-btn:hover img {
+    transform: scale(1.035);
+  }
+
+  .spread-frame figcaption {
+    font-size: 12px;
+  }
+
+  /* 04. Dual Spread: Apps + Thoughts/Social */
+  .dual-spread {
+    display: grid;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    gap: 40px 56px;
+    align-items: start;
+  }
+
+  .app-strip {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .app-strip li {
+    border-bottom: 1px solid var(--border);
+  }
+  .app-strip li:last-child {
+    border-bottom: 0;
+  }
+
+  .app-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 0;
+    color: var(--text);
+    transition: transform var(--motion-fast) var(--ease);
+  }
+
+  .app-row:hover {
+    transform: translateX(3px);
+  }
+
+  .app-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+
+  .app-text {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+  }
+
+  .app-text strong {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .app-row:hover .app-text strong {
+    color: var(--accent);
+  }
+
+  .app-status {
+    flex-shrink: 0;
+  }
+
+  .thoughts-preview {
+    display: grid;
+    gap: 14px;
+  }
+
+  .thoughts-lead {
     font-size: 16px;
-    font-weight: 640;
-    line-height: 1.5;
-    color: #f4f2ec;
+    line-height: 1.8;
+    color: var(--text-secondary);
     margin: 0;
   }
 
-  .journal-links {
+  .thoughts-note {
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .connect-grid {
+    display: grid;
+    gap: 12px;
+    margin-top: 6px;
+  }
+
+  .connect-tile {
+    display: grid;
+    gap: 4px;
+    padding: 16px 18px;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    transition: border-color var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
+  }
+
+  .connect-tile:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+  }
+
+  .connect-tile strong {
+    font-size: 16px;
+    font-weight: 650;
+  }
+
+  .connect-tile span:last-child {
+    font-size: 13.5px;
+    color: var(--text-muted);
+  }
+
+  /* Lightbox */
+  .home-lightbox {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    width: min(94vw, 960px);
+    max-height: 90dvh;
+    overflow: visible;
+  }
+
+  .home-lightbox::backdrop {
+    background: rgba(6, 8, 12, 0.92);
+    backdrop-filter: blur(8px);
+  }
+
+  .lb-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: #f2efe9;
+  }
+
+  .lb-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .lb-actions {
     display: inline-flex;
     align-items: center;
     gap: 14px;
-    font-size: 13px;
   }
 
-  .journal-links a {
-    color: #b3d3e6;
+  .lb-actions a {
+    color: #b4d4e6;
   }
-  .journal-links a:hover {
+
+  .lb-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.08);
     color: #ffffff;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
   }
 
-  /* Tablet Breakpoint (768px - 1023px) */
-  @media (max-width: 1023px) {
-    .masthead-aside {
-      align-items: flex-start;
-    }
-
-    .bento-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      grid-template-areas:
-        "lab lab"
-        "focus apps"
-        "knowledge knowledge"
-        "photos journal";
-    }
+  .lb-stage {
+    display: grid;
+    place-items: center;
   }
 
-  /* Mobile Breakpoint (< 768px) */
-  @media (max-width: 767px) {
-    .home-masthead {
-      padding-top: calc(var(--header-height) + 24px);
-      padding-bottom: 20px;
-    }
+  .lb-stage img {
+    max-width: 100%;
+    max-height: 78dvh;
+    object-fit: contain;
+    border-radius: 6px;
+  }
 
-    .bento-grid {
+  @media (max-width: 920px) {
+    .intro-spread,
+    .dual-spread {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-areas:
-        "lab"
-        "focus"
-        "apps"
-        "knowledge"
-        "photos"
-        "journal";
-      gap: 14px;
+      gap: 32px;
     }
 
-    .bento-journal {
-      min-height: 210px;
+    .intro-facts {
+      padding-left: 0;
+      border-left: 0;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    .photo-spread {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto;
+    }
+
+    .spread-btn {
+      aspect-ratio: 16 / 10;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .mag-row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+      padding: 16px 0;
+    }
+
+    .mag-meta {
+      justify-content: space-between;
     }
   }
 </style>
