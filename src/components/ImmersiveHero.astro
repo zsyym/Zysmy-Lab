@@ -25,6 +25,7 @@ const {
 <section
   class:list={["imm-hero", `imm-hero--${align}`]}
   data-immersive-hero
+  data-snap-target={targetId}
 >
   <div class="imm-hero-media" aria-hidden="true">
     <img
@@ -53,6 +54,7 @@ const {
   <a
     href={`#${targetId}`}
     class="imm-scroll-cue"
+    data-hero-cue
     aria-label="向下滚动浏览正文"
   >
     <span class="cue-dots" aria-hidden="true">
@@ -79,31 +81,264 @@ const {
   if (hero) {
     const img = hero.querySelector<HTMLElement>("[data-hero-img]");
     const copy = hero.querySelector<HTMLElement>("[data-hero-copy]");
+    const cue = hero.querySelector<HTMLAnchorElement>("[data-hero-cue]");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
-    let ticking = false;
-    const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
+    const getHeroHeight = () => Math.round(hero.getBoundingClientRect().height || window.innerHeight);
+    const getMaxScroll = () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const getSnapTarget = () => Math.min(getHeroHeight(), getMaxScroll());
+
+    const hasOpenOverlay = () =>
+      Boolean(
+        document.querySelector("dialog[open], .pswp--open, #mobile-menu-panel[data-open='true']")
+      );
+
+    const isEditableTarget = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+    };
+
+    // Parallax & curtain fade tied strictly to scroll progress through the hero
+    let visualTicking = false;
+    const updateHeroVisuals = () => {
+      if (visualTicking) return;
+      visualTicking = true;
       requestAnimationFrame(() => {
-        ticking = false;
-        if (reduced.matches) return;
-        const h = hero.offsetHeight || window.innerHeight;
-        const progress = Math.min(1, Math.max(0, window.scrollY / h));
+        visualTicking = false;
+        const h = getHeroHeight();
+        const progress = Math.min(1, Math.max(0, window.scrollY / Math.max(1, h)));
+        if (reduced.matches) {
+          if (img) img.style.transform = "";
+          if (copy) {
+            copy.style.opacity = "";
+            copy.style.transform = "";
+          }
+          return;
+        }
         if (img) {
-          const scale = 1 + progress * 0.065;
-          const shift = progress * 34;
+          const scale = 1 + progress * 0.08;
+          const shift = progress * 48;
           img.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
         }
         if (copy) {
-          copy.style.opacity = String(Math.max(0.08, 1 - progress * 1.15));
-          copy.style.transform = `translate3d(0, ${(progress * -18).toFixed(1)}px, 0)`;
+          copy.style.opacity = String(Math.max(0, 1 - progress * 1.45));
+          copy.style.transform = `translate3d(0, ${(progress * -32).toFixed(1)}px, 0)`;
+        }
+        if (cue) {
+          cue.style.opacity = String(Math.max(0, 1 - progress * 2.4));
         }
       });
     };
 
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
+    // Silky magnetic snap animator (bypasses CSS smooth-scroll lag via instant per-frame updates)
+    let isSnapping = false;
+    let snapRaf = 0;
+    let snapDirection: "down" | "up" | null = null;
+    let cooldownUntil = 0;
+    let lastWheelTs = 0;
+    let settleTimer = 0;
+
+    const easeOutQuintic = (t: number) => 1 - Math.pow(1 - t, 4.2);
+
+    const snapTo = (targetY: number, dir: "down" | "up") => {
+      const clampedTarget = Math.max(0, Math.round(targetY));
+      const startY = window.scrollY;
+      const delta = clampedTarget - startY;
+
+      if (Math.abs(delta) < 2) {
+        window.scrollTo({ top: clampedTarget, behavior: "instant" });
+        updateHeroVisuals();
+        return;
+      }
+
+      if (snapRaf) cancelAnimationFrame(snapRaf);
+      if (settleTimer) window.clearTimeout(settleTimer);
+
+      if (reduced.matches) {
+        window.scrollTo({ top: clampedTarget, behavior: "instant" });
+        cooldownUntil = performance.now() + 260;
+        updateHeroVisuals();
+        return;
+      }
+
+      isSnapping = true;
+      snapDirection = dir;
+      hero.dataset.snapping = "true";
+
+      const duration = Math.min(720, Math.max(460, 420 + Math.abs(delta) * 0.28));
+      const startTime = performance.now();
+
+      const step = (now: number) => {
+        const t = Math.min(1, (now - startTime) / duration);
+        const eased = easeOutQuintic(t);
+        const currentY = startY + delta * eased;
+        window.scrollTo({ top: currentY, behavior: "instant" });
+        updateHeroVisuals();
+
+        if (t < 1) {
+          snapRaf = requestAnimationFrame(step);
+        } else {
+          window.scrollTo({ top: clampedTarget, behavior: "instant" });
+          isSnapping = false;
+          snapRaf = 0;
+          delete hero.dataset.snapping;
+          // Brief cooldown absorbs trailing macOS trackpad momentum from the same flick
+          cooldownUntil = performance.now() + 300;
+          updateHeroVisuals();
+        }
+      };
+
+      snapRaf = requestAnimationFrame(step);
+    };
+
+    // Wheel magnetic snap (mouse wheel + macOS trackpad inertia handling)
+    window.addEventListener(
+      "wheel",
+      (event) => {
+        if (hasOpenOverlay() || event.ctrlKey) return;
+        // Ignore predominantly horizontal trackpad swipes
+        if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+
+        const now = performance.now();
+        const dy = event.deltaY;
+        const target = getSnapTarget();
+        if (target < 40) return;
+        const y = window.scrollY;
+
+        if (isSnapping) {
+          event.preventDefault();
+          lastWheelTs = now;
+          return;
+        }
+
+        // Absorb trailing inertia from the exact same flick right after landing
+        if (now < cooldownUntil) {
+          const sameDir =
+            (snapDirection === "down" && dy > 0) ||
+            (snapDirection === "up" && dy < 0);
+          const isContinuousInertia = now - lastWheelTs < 90;
+          if (sameDir && isContinuousInertia) {
+            event.preventDefault();
+            lastWheelTs = now;
+            return;
+          }
+          // User paused or reversed direction -> release lock immediately
+          cooldownUntil = 0;
+          snapDirection = null;
+        }
+
+        lastWheelTs = now;
+
+        // 1. Inside hero zone: any intentional scroll down snaps the entire hero cleanly away
+        if (y < target - 12 && dy > 3) {
+          event.preventDefault();
+          snapTo(target, "down");
+          return;
+        }
+
+        // 2. Resting at the very top of content: scrolling up magnetically pulls the full hero back
+        if (y > 8 && y <= target + 16 && dy < -5) {
+          event.preventDefault();
+          snapTo(0, "up");
+        }
+      },
+      { passive: false }
+    );
+
+    // Touch magnetic snap for mobile / tablet
+    let touchStartY = 0;
+    let touchStartX = 0;
+    let touchActiveInZone = false;
+    let touchSnapped = false;
+
+    window.addEventListener(
+      "touchstart",
+      (event) => {
+        if (hasOpenOverlay() || event.touches.length !== 1) return;
+        const target = getSnapTarget();
+        const y = window.scrollY;
+        touchStartY = event.touches[0].clientY;
+        touchStartX = event.touches[0].clientX;
+        touchSnapped = false;
+        touchActiveInZone = target >= 40 && y <= target + 12;
+      },
+      { passive: true }
+    );
+
+    window.addEventListener(
+      "touchmove",
+      (event) => {
+        if (!touchActiveInZone || touchSnapped || hasOpenOverlay() || event.touches.length !== 1) return;
+        const dy = touchStartY - event.touches[0].clientY; // positive = swipe up (scroll down)
+        const dx = Math.abs(touchStartX - event.touches[0].clientX);
+        if (dx > Math.abs(dy)) return;
+
+        const target = getSnapTarget();
+        if (target < 40) return;
+        const y = window.scrollY;
+
+        if (y < target - 12 && dy > 18) {
+          event.preventDefault();
+          touchSnapped = true;
+          snapTo(target, "down");
+        } else if (y > 8 && y <= target + 12 && dy < -22) {
+          event.preventDefault();
+          touchSnapped = true;
+          snapTo(0, "up");
+        }
+      },
+      { passive: false }
+    );
+
+    // Keyboard magnetic snap (ArrowDown / PageDown / Space from hero, ArrowUp / PageUp at content top)
+    window.addEventListener("keydown", (event) => {
+      if (hasOpenOverlay() || isEditableTarget(event.target)) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      const target = getSnapTarget();
+      if (target < 40) return;
+      const y = window.scrollY;
+
+      if (y < target - 12 && (event.key === "ArrowDown" || event.key === "PageDown" || (event.key === " " && !event.shiftKey))) {
+        event.preventDefault();
+        snapTo(target, "down");
+      } else if (y > 8 && y <= target + 14 && (event.key === "ArrowUp" || event.key === "PageUp" || (event.key === " " && event.shiftKey))) {
+        event.preventDefault();
+        snapTo(0, "up");
+      }
+    });
+
+    // Scroll cue click triggers the exact same magnetic snap
+    cue?.addEventListener("click", (event) => {
+      event.preventDefault();
+      snapTo(getSnapTarget(), "down");
+    });
+
+    // Settle gracefully if the user drags the native scrollbar midway inside the hero
+    window.addEventListener(
+      "scroll",
+      () => {
+        updateHeroVisuals();
+        if (isSnapping || performance.now() < cooldownUntil) return;
+        if (settleTimer) window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(() => {
+          if (isSnapping || hasOpenOverlay()) return;
+          const target = getSnapTarget();
+          const y = window.scrollY;
+          if (target >= 40 && y > 6 && y < target - 6) {
+            if (y >= target * 0.22) {
+              snapTo(target, "down");
+            } else {
+              snapTo(0, "up");
+            }
+          }
+        }, 160);
+      },
+      { passive: true }
+    );
+
+    updateHeroVisuals();
   }
 </script>
 
@@ -113,7 +348,6 @@ const {
     width: 100%;
     height: 100svh;
     min-height: 540px;
-    max-height: 1080px;
     overflow: hidden;
     display: flex;
     flex-direction: column;

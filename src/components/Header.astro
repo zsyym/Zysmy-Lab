@@ -164,7 +164,7 @@ const iconPaths: Record<string, string> = {
       header.dataset.overHero = "false";
       return;
     }
-    const threshold = Math.max(120, hero.offsetHeight - 84);
+    const threshold = Math.max(80, hero.offsetHeight - 64);
     header.dataset.overHero = window.scrollY < threshold ? "true" : "false";
   }
 

@@ -102,6 +102,15 @@
   padding-top: 0;
 }
 
+/* Guarantee the first block below a snapped full-viewport hero always clears the fixed header cleanly */
+.site-main--hero > #page-content {
+  padding-top: calc(var(--header-height) + clamp(24px, 3.5vw, 40px));
+}
+
+.site-main--hero > #page-content > .editorial-section:first-child {
+  padding-top: 0;
+}
+
 .skip-link {
   position: fixed;
   z-index: 120;
