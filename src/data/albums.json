@@ -8,6 +8,8 @@
       "/images/album/%E5%9F%8E%E5%B8%82/IMG_9372.JPG",
       "/images/album/%E5%9F%8E%E5%B8%82/IMG_9375.JPG",
       "/images/album/%E5%9F%8E%E5%B8%82/IMG_9396.JPG",
+      "/images/album/%E5%9F%8E%E5%B8%82/IMG_9550.JPG",
+      "/images/album/%E5%9F%8E%E5%B8%82/IMG_9566.JPG",
       "/images/album/%E5%9F%8E%E5%B8%82/img_1074_0b2e3m45w3qf3yaecuklzjudpwye3mkqlzsa.JPG",
       "/images/album/%E5%9F%8E%E5%B8%82/img_1074_0b2e6i4763qf6yagkhslcnudp4qe746alqsa.JPG",
       "/images/album/%E5%9F%8E%E5%B8%82/img_1074_0b2edu5b43qgpuaovf2j6vudihied3jqmi2a.JPG",
@@ -24,7 +26,7 @@
       "/images/album/%E5%9F%8E%E5%B8%82/img_1074_0bc3xm6s43qbueam5itza5udhoyefz2qce2a.JPG",
       "/images/album/%E5%9F%8E%E5%B8%82/img_1074_0bc3zy6aa3qat4agvstwvvudftqeaaaaapka.JPG"
     ],
-    "count": 20,
+    "count": 22,
     "date": "2026-05-18",
     "cover": "/images/album/%E5%9F%8E%E5%B8%82/IMG_9362.JPG"
   },
@@ -32,6 +34,16 @@
     "name": "日常",
     "slug": "日常",
     "images": [
+      "/images/album/%E6%97%A5%E5%B8%B8/61518.JPG",
+      "/images/album/%E6%97%A5%E5%B8%B8/61521.JPG",
+      "/images/album/%E6%97%A5%E5%B8%B8/61527.JPG",
+      "/images/album/%E6%97%A5%E5%B8%B8/61528.JPG",
+      "/images/album/%E6%97%A5%E5%B8%B8/61529.JPG",
+      "/images/album/%E6%97%A5%E5%B8%B8/61531.JPG",
+      "/images/album/%E6%97%A5%E5%B8%B8/61532.JPG",
+      "/images/album/%E6%97%A5%E5%B8%B8/61533.JPG",
+      "/images/album/%E6%97%A5%E5%B8%B8/61540.JPG",
+      "/images/album/%E6%97%A5%E5%B8%B8/61543.JPG",
       "/images/album/%E6%97%A5%E5%B8%B8/IMG_0537.JPG",
       "/images/album/%E6%97%A5%E5%B8%B8/IMG_5339.JPG",
       "/images/album/%E6%97%A5%E5%B8%B8/IMG_5357.JPG",
@@ -46,14 +58,13 @@
       "/images/album/%E6%97%A5%E5%B8%B8/IMG_9393.JPG",
       "/images/album/%E6%97%A5%E5%B8%B8/IMG_9394.JPG",
       "/images/album/%E6%97%A5%E5%B8%B8/IMG_9395.JPG",
+      "/images/album/%E6%97%A5%E5%B8%B8/IMG_9875.JPG",
       "/images/album/%E6%97%A5%E5%B8%B8/f74827ca953cbbfb64ad02da8777e7d3.JPG",
-      "/images/album/%E6%97%A5%E5%B8%B8/img_1074_0b2e3q47u3qfm4ac2icohfudpxae7ijalr2a.JPG",
       "/images/album/%E6%97%A5%E5%B8%B8/img_1074_0b535i7xo3qdueah2dxnarttd2qeo4sagssa.JPG",
-      "/images/album/%E6%97%A5%E5%B8%B8/img_1074_0b53ue6ei3qafmadeoo63fudfiieirxqa6ka.JPG",
-      "/images/album/%E6%97%A5%E5%B8%B8/img_1074_0b53vu6pa3qazqafpjyu3rudflie6brqbtka.JPG"
+      "/images/album/%E6%97%A5%E5%B8%B8/img_1074_0b53ue6ei3qafmadeoo63fudfiieirxqa6ka.JPG"
     ],
-    "count": 19,
+    "count": 28,
     "date": "2026-05-18",
-    "cover": "/images/album/%E6%97%A5%E5%B8%B8/IMG_0537.JPG"
+    "cover": "/images/album/%E6%97%A5%E5%B8%B8/61518.JPG"
   }
 ]
